@@ -220,7 +220,7 @@ const BUILT=[
 ];
 
 /* ---------- state ---------- */
-const S={acc:new Map(),custom:[],pendingDays:7,log:[],mode:'connecting',loaded:false,real:null,lastImport:null,showGroups:20,acctLimit:100,closedDays:new Set(),qaCity:null,qaDate:null};
+const S={acc:new Map(),custom:[],pendingDays:7,log:[],mode:'connecting',loaded:false,real:null,lastImport:null,showGroups:20,acctLimit:100,closedDays:new Set(),qaCity:null,qaDate:null,counts:[],dailyLimit:60,goals:{},next:[]};
 let db=null,col=null;
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -239,12 +239,12 @@ function status(a,t=now()){
   if(a.fb&&a.in)return 'back';
   if(a.fb&&!a.in)return 'lost';
   if(!a.on)return 'dropped';
-  return (t-a.ft)/86400<=S.pendingDays?'pending':'no';
+  return a.done||(t-a.ft)/86400>S.pendingDays?'no':'pending';
 }
 function calc(list){
   const r={n:list.length,back:0,lost:0,no:0,dropped:0,pending:0,pre:0},t=now();
   for(const a of list)r[status(a,t)]++;
-  r.won=r.back+r.lost;r.res=r.won+r.no+r.dropped;r.rate=r.res?r.won/r.res:null;return r;
+  r.won=r.back+r.lost;r.res=r.won+r.no+r.dropped+r.pending;r.rate=r.res?r.won/r.res:null;return r;
 }
 const all=()=>[...S.acc.values()];
 const tracked=()=>all().filter(a=>a.c&&a.c!=='x');
@@ -253,13 +253,15 @@ const untagged=()=>all().filter(a=>!a.c);
 
 /* ---------- storage ---------- */
 let dirty=new Set(),busy=false,timer=null;
+function readExtras(v){return {counts:Array.isArray(v.counts)?v.counts.map(c=>({...c})):[],dailyLimit:v.dailyLimit||60,goals:v.goals&&typeof v.goals==='object'?{...v.goals}:{},next:Array.isArray(v.next)?v.next.map(n=>({...n})):[]}}
+const extras=()=>({counts:S.counts,dailyLimit:S.dailyLimit,goals:S.goals,next:S.next});
 function setSync(t){$('#sync').textContent=t}
 function markDirty(keys){
   if(S.mode==='demo')return;
   keys.forEach(k=>dirty.add(k));clearTimeout(timer);timer=setTimeout(flush,500);setSync('Saving…');
 }
 function payload(k){
-  if(k==='settings')return {pendingDays:S.pendingDays,custom:S.custom};
+  if(k==='settings')return {pendingDays:S.pendingDays,custom:S.custom,counts:S.counts.slice(-500),dailyLimit:S.dailyLimit,goals:S.goals,next:S.next};
   if(k==='log')return {entries:S.log.slice(-200)};
   return {list:all().filter(a=>bucket(a.u)===k)};
 }
@@ -273,18 +275,18 @@ async function flush(){
   }catch(e){setSync('Save failed. Try again.');console.error(e)}
   busy=false;
 }
-function saveLocal(){try{localStorage.setItem('fbh1',JSON.stringify({acc:all(),custom:S.custom,pendingDays:S.pendingDays,log:S.log}))}catch(e){setSync('Could not save in this browser')}}
-function loadLocal(){try{const d=JSON.parse(localStorage.getItem('fbh1')||'null');if(d){S.acc=new Map(d.acc.map(a=>[a.u,a]));S.custom=d.custom||[];S.pendingDays=d.pendingDays||7;S.log=d.log||[]}}catch(e){}}
+function saveLocal(){try{localStorage.setItem('fbh1',JSON.stringify({acc:all(),custom:S.custom,pendingDays:S.pendingDays,log:S.log,...extras()}))}catch(e){setSync('Could not save in this browser')}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem('fbh1')||'null');if(d){S.acc=new Map(d.acc.map(a=>[a.u,a]));S.custom=d.custom||[];S.pendingDays=d.pendingDays||7;S.log=d.log||[];Object.assign(S,readExtras(d))}}catch(e){}}
 function applySnap(snap){
   if(busy||dirty.size||S.mode==='demo')return;
-  const acc=new Map();let custom=[],pd=7,log=[];
+  const acc=new Map();let custom=[],pd=7,log=[],ex={counts:[],dailyLimit:60,goals:{},next:[]};
   for(const d of snap.docs){
     const v=d.data()||{};
-    if(d.id==='settings'){custom=Array.isArray(v.custom)?v.custom.map(c=>({...c})):[];pd=v.pendingDays||7}
+    if(d.id==='settings'){custom=Array.isArray(v.custom)?v.custom.map(c=>({...c})):[];pd=v.pendingDays||7;ex=readExtras(v)}
     else if(d.id==='log'){log=Array.isArray(v.entries)?v.entries.map(e=>({...e})):[]}
     else if(d.id.startsWith('b_')&&Array.isArray(v.list))for(const a of v.list)acc.set(a.u,{...a});
   }
-  S.acc=acc;S.custom=custom;S.pendingDays=pd;S.log=log;
+  S.acc=acc;S.custom=custom;S.pendingDays=pd;S.log=log;Object.assign(S,ex);
 }
 async function initStore(){
   let fell=setTimeout(()=>{if(S.mode==='connecting'){setSync('Still connecting…')}},10000);
@@ -429,7 +431,8 @@ function applyImport(fol,fing){
   }
   const tr=calc(tracked());
   S.log.push({t,fo:fol?fol.size:null,fi:fing?fing.size:null,added,newBacks,rate:tr.rate});
-  touched.add('log');markDirty([...touched]);
+  if(fol)addCount(fol.size);
+  touched.add('log');touched.add('settings');markDirty([...touched]);
   return {added,newBacks,fo:fol?fol.size:null,fi:fing?fing.size:null};
 }
 
@@ -444,6 +447,32 @@ async function wipeAll(){
     S.wipeMsg='<b>All tracking data erased.</b> You\u2019re starting fresh.';setSync('Saved · synced');
   }catch(e){S.wipeMsg='Erasing failed partway. Refresh and try again.';setSync('Erase failed');console.error(e)}
   busy=false;render();
+}
+const ALLKEYS=()=>{const k=['settings','log','b__'];for(const ch of 'abcdefghijklmnopqrstuvwxyz0123456789')k.push('b_'+ch);return k};
+async function downloadBackup(){
+  const data=JSON.stringify({app:'echo-atlas',v:1,exported:now(),acc:all(),custom:S.custom,pendingDays:S.pendingDays,log:S.log,...extras()});
+  const filename='echo-atlas-backup-'+dayKey(now())+'.json';
+  try{
+    const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
+    if(dl){await dl.save({filename,data});}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+    S.backupErr=false;S.backupMsg=`<b>Backup saved</b> as ${esc(filename)} with ${S.acc.size} accounts.`;
+  }catch(e){S.backupErr=true;S.backupMsg='The download was cancelled or blocked. Try again.'}
+  render();
+}
+async function readBackup(file){
+  try{
+    const d=JSON.parse(await file.text());
+    if(!d||!Array.isArray(d.acc)||!d.acc.every(a=>a&&typeof a.u==='string'))throw 0;
+    S.restore={acc:d.acc,custom:Array.isArray(d.custom)?d.custom:[],pendingDays:d.pendingDays||7,log:Array.isArray(d.log)?d.log:[],extras:readExtras(d),exported:d.exported||now()};S.backupMsg='';
+  }catch(e){S.restore=null;S.backupErr=true;S.backupMsg='That file isn\u2019t an Echo Atlas backup. Choose the echo-atlas-backup .json file you downloaded.'}
+  render();
+}
+function applyRestore(){
+  const r=S.restore;if(!r)return;
+  S.acc=new Map(r.acc.map(a=>[a.u.toLowerCase(),{...a,u:a.u.toLowerCase()}]));S.custom=r.custom;S.pendingDays=r.pendingDays;S.log=r.log;Object.assign(S,r.extras);
+  S.restore=null;S.backupErr=false;S.backupMsg=`<b>Restored ${S.acc.size} accounts.</b> Everything now matches the backup.`;
+  markDirty(ALLKEYS());render();
 }
 /* ---------- demo ---------- */
 function demoData(){
@@ -468,9 +497,40 @@ function demoData(){
   for(let i=0;i<46;i++){const u='new.follow.'+i;acc.set(u,{u,c:'',ac:'',ft:t-Math.floor(i/15)*86400-3600,fb:0,on:true,in:false,pre:false,add:t})}
   return acc;
 }
-function demoOn(){S.real={acc:S.acc,custom:S.custom,log:S.log,pd:S.pendingDays,mode:S.mode};S.acc=demoData();S.log=[];S.mode='demo';$('#demo-band').style.display='block';render()}
-function demoOff(){if(!S.real)return;S.acc=S.real.acc;S.custom=S.real.custom;S.log=S.real.log;S.pendingDays=S.real.pd;S.mode=S.real.mode;S.real=null;$('#demo-band').style.display='none';render()}
+function demoOn(){S.real={acc:S.acc,custom:S.custom,log:S.log,pd:S.pendingDays,mode:S.mode,ex:extras()};S.acc=demoData();S.log=[];
+  {const t=now();let n=812;S.counts=Array.from({length:12},(_,i)=>({t:t-(77-i*7)*86400,n:n+=Math.round(18+i*6)}));S.goals={lakeland:60,napa:100,bellevue:80};S.next=[{name:'Scottsdale',state:'AZ',why:'Lots of active lifestyle accounts'},{name:'Asheville',state:'NC',why:'Small-city vibe like Lakeland'}]}S.mode='demo';$('#demo-band').style.display='block';render()}
+function demoOff(){if(!S.real)return;S.acc=S.real.acc;S.custom=S.real.custom;S.log=S.real.log;S.pendingDays=S.real.pd;S.mode=S.real.mode;Object.assign(S,S.real.ex);S.real=null;$('#demo-band').style.display='none';render()}
 
+/* ---------- growth, pace, goals ---------- */
+function addCount(n){const t=now(),k=dayKey(t);S.counts=S.counts.filter(c=>dayKey(c.t)!==k);S.counts.push({t,n});S.counts.sort((a,b)=>a.t-b.t)}
+const todayCount=()=>{const k=dayKey(now());return all().filter(a=>a.c!=='x'&&dayKey(a.ft)===k).length};
+function paceMeter(extra=0){
+  const n=todayCount(),L=S.dailyLimit||60,tot=n+extra,f=Math.min(1,tot/L),col=tot>=L?'var(--bad)':tot>=L*.8?'var(--wait)':'var(--good)';
+  return `<div class="pace"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><b style="font-family:Unbounded,system-ui,sans-serif;font-size:22px;color:${col}">${tot} <span class="mute" style="font-size:14px;font-family:'DM Sans'">of ${L} today</span></b>
+    <span class="small mute">${tot>=L?'You\u2019ve hit your limit. Take a break until tomorrow.':tot>=L*.8?'Close to your limit. Slow down.':`${L-tot} left today`}</span></div>
+    <div class="tr" style="height:14px;border-radius:999px;background:#ffffff10;overflow:hidden;margin-top:8px"><i style="display:block;height:100%;width:${(f*100).toFixed(1)}%;background:${col};border-radius:999px"></i></div></div>`;
+}
+function goalBar(c,mut,compact){
+  const g=S.goals[c.id];if(!g)return '';const f=Math.min(1,mut/g);
+  return `<div style="margin-top:${compact?12:18}px"><div style="display:flex;justify-content:space-between;font-size:14px" class="mute"><span>Goal: ${g} mutuals</span><span>${mut} / ${g}${f>=1?' · reached!':''}</span></div>
+    <div style="height:${compact?8:12}px;border-radius:999px;background:#ffffff14;overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${(f*100).toFixed(1)}%;background:${c.color};border-radius:999px"></i></div></div>`;
+}
+const mutualsIn=id=>inCity(id).filter(a=>a.on&&a.in).length;
+function growthPanel(){
+  const c=S.counts,last=c[c.length-1],first=c[0],m30=c.filter(x=>x.t>=now()-30*86400)[0];
+  const days={};for(const a of all())if(a.c&&a.c!=='x'){const k=dayKey(a.ft);days[k]=(days[k]||0)+1}
+  return `<div class="panel"><h3>Follower count</h3><p class="mute small">Log your total followers now and then. Imports add it automatically. Small ticks along the bottom mark the days you followed people.</p>
+    ${last?`<div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:10px"><div><b style="font-family:Unbounded,system-ui,sans-serif;font-size:28px">${last.n.toLocaleString()}</b><div class="small mute">as of ${fmt(last.t)}</div></div>
+      ${c.length>1?`<div><b style="font-family:Unbounded,system-ui,sans-serif;font-size:28px;color:var(--good)">${(last.n-first.n>=0?'+':'')+(last.n-first.n).toLocaleString()}</b><div class="small mute">since ${fmt(first.t)}</div></div>`:''}
+      ${m30&&m30!==last?`<div><b style="font-family:Unbounded,system-ui,sans-serif;font-size:28px">${(last.n-m30.n>=0?'+':'')+(last.n-m30.n).toLocaleString()}</b><div class="small mute">last 30 days</div></div>`:''}</div>`:''}
+    ${c.length>1?trendSVG({kind:'count',pts:c,days}):`<div class="empty" style="margin-top:12px">${c.length?'Log one more count to start the chart.':'No counts yet.'}</div>`}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><input id="fcount" type="number" min="0" inputmode="numeric" placeholder="Followers right now" style="flex:1 1 180px" aria-label="Current follower count"><button data-act="log-count" ${S.mode==='demo'?'disabled':''}>Log count</button></div></div>`;
+}
+function pacePanel(){
+  return `<div class="panel"><h3>Daily pace</h3><p class="mute small">Follows logged today across all cities. Instagram doesn't publish its limits, and following too fast can get you temporarily blocked, so set a limit you're comfortable with. Lower is safer for newer accounts.</p>
+    ${paceMeter()}
+    <label class="small mute" style="display:flex;gap:8px;align-items:center;margin-top:14px">Daily limit <input type="number" min="5" max="500" value="${S.dailyLimit}" data-act="limit" style="width:100px" aria-label="Daily follow limit"> follows</label></div>`;
+}
 /* ---------- view helpers ---------- */
 const ring=(rate,color,label,sz=120)=>`<div class="ring" style="--p:${rate==null?0:(rate*100).toFixed(1)};--c:${color};--sz:${sz}px"><b>${pct(rate)}</b><span>${esc(label)}</span></div>`;
 const brow=(label,frac,color,val,sub='')=>`<div class="brow"><span>${label}</span><div class="tr"><i style="width:${Math.max(frac?2:0,(frac||0)*100).toFixed(1)}%;background:${color}"></i></div><b>${val}${sub?` <small>${sub}</small>`:''}</b></div>`;
@@ -490,14 +550,26 @@ function mutualStudy(list){
   const fbs=list.filter(a=>a.fb).map(a=>a.fb).sort((a,b)=>a-b);
   const before=t=>{let lo=0,hi=fbs.length;while(lo<hi){const m=lo+hi>>1;if(fbs[m]<t)lo=m+1;else hi=m}return lo};
   const out=BUCKETS.map(([lo,hi,l])=>({l,lo,hi,w:0,r:0})),t=now();
-  for(const a of list){const s=status(a,t);if(s==='pending'||s==='pre')continue;const m=before(a.ft);const b=out.find(x=>m>=x.lo&&m<=x.hi);b.r++;if(s==='back'||s==='lost')b.w++}
+  for(const a of list){const s=status(a,t);if(s==='pre')continue;const m=before(a.ft);const b=out.find(x=>m>=x.lo&&m<=x.hi);b.r++;if(s==='back'||s==='lost')b.w++}
   return out;
 }
 const trendData=new Map();let tid=0;
 function trendSVG(series){const id='tr'+(++tid);trendData.set(id,series);return `<svg class="trend" id="${id}" role="img" aria-label="Follow-back rate by week"></svg>`}
 const ro=new ResizeObserver(es=>es.forEach(e=>drawTrend(e.target)));
+function drawCount(svg,s){
+  const w=svg.clientWidth,h=220,L=52,R=12,T=12,B=34,p=s.pts,t0=p[0].t,t1=Math.max(p[p.length-1].t,t0+86400);
+  let lo=Math.min(...p.map(x=>x.n)),hi=Math.max(...p.map(x=>x.n));const pad=Math.max(5,(hi-lo)*.15);lo=Math.max(0,Math.floor(lo-pad));hi=Math.ceil(hi+pad);
+  const x=t=>L+(w-L-R)*(t-t0)/(t1-t0),y=v=>T+(h-T-B)*(1-(v-lo)/(hi-lo));let g='';
+  for(const f of [0,.5,1]){const v=Math.round(lo+(hi-lo)*f);g+=`<line x1="${L}" x2="${w-R}" y1="${y(v)}" y2="${y(v)}" stroke="#ffffff14"/><text x="${L-8}" y="${y(v)+4}" fill="#b6abd8" font-size="11" text-anchor="end">${v.toLocaleString()}</text>`}
+  for(const [k,n] of Object.entries(s.days)){const t=new Date(k+'T12:00').getTime()/1000;if(t<t0-43200||t>t1+43200)continue;const xx=Math.min(w-R,Math.max(L,x(t)));g+=`<rect x="${xx-1.5}" y="${h-B+4}" width="3" height="${Math.min(12,4+n/5)}" rx="1.5" fill="#ffd23f99"><title>${esc(k)}: ${n} follows</title></rect>`}
+  g+=`<text x="${L}" y="${h-4}" fill="#b6abd8" font-size="11">${esc(fmt(t0))}</text><text x="${w-R}" y="${h-4}" fill="#b6abd8" font-size="11" text-anchor="end">${esc(fmt(t1))}</text>`;
+  const d=p.map((q,i)=>(i?'L':'M')+x(q.t).toFixed(1)+' '+y(q.n).toFixed(1)).join('');
+  g+=`<path d="${d} L${x(p[p.length-1].t).toFixed(1)} ${h-B} L${x(t0).toFixed(1)} ${h-B}Z" fill="#3ee39b18"/><path d="${d}" fill="none" stroke="#3ee39b" stroke-width="3" stroke-linejoin="round"/>`;
+  p.forEach(q=>{g+=`<circle cx="${x(q.t)}" cy="${y(q.n)}" r="4" fill="#3ee39b"><title>${esc(fmt(q.t))}: ${q.n.toLocaleString()}</title></circle>`});
+  svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.innerHTML=g;
+}
 function drawTrend(svg){
-  const s=trendData.get(svg.id);if(!s)return;
+  const s=trendData.get(svg.id);if(!s)return;if(s.kind==='count')return drawCount(svg,s);
   const w=svg.clientWidth,h=220,L=40,R=12,T=12,B=28,n=s.labels.length;
   const x=i=>L+(w-L-R)*(n<2?0:i/(n-1)),y=v=>T+(h-T-B)*(1-v);
   let g='';
@@ -533,10 +605,10 @@ function homeView(){
   const last=S.log[S.log.length-1];
   return `<div class="hero" style="--c:#ffd23f"><div class="wrap">
     <h1>${T.rate==null?'Echo Atlas':`${pct(T.rate)} of the people you follow follow you back`}</h1>
-    <p class="lead">${T.n?`${T.won} follow-backs from ${T.res} finished attempts across ${cs.filter(x=>x.r.n).length} cities. ${T.pending} are still in the ${S.pendingDays}-day waiting window.`:'Track your follow-for-follow experiment city by city, and see whether mutuals make people more likely to follow back.'}${last?` Last import ${fmt(last.t)}.`:''}</p>
+    <p class="lead">${T.n?`${T.won} follow-backs from ${T.res} follows across ${cs.filter(x=>x.r.n).length} cities. ${T.pending} of those are still in the ${S.pendingDays}-day waiting window and count as not followed back until they do.`:'Track your follow-for-follow experiment city by city, and see whether mutuals make people more likely to follow back.'}${last?` Last import ${fmt(last.t)}.`:''}</p>
     <div class="cards3">${cs.map(({c,r})=>`<a class="citycard" href="#${c.id}" style="--c:${c.color}">
       <div class="top"><div><h3>${esc(c.name)}</h3><div class="st">${esc(c.state)} · ${c.codes.map(esc).join(', ')}</div></div>${ring(r.rate,c.color,'followed back',104)}</div>
-      <div class="nums"><span><b>${r.n}</b>tracked</span><span><b>${r.won}</b>followed back</span><span><b>${r.pending}</b>waiting</span></div></a>`).join('')}
+      <div class="nums"><span><b>${r.n}</b>tracked</span><span><b>${r.won}</b>followed back</span><span><b>${r.pending}</b>waiting</span></div>${goalBar(c,mutualsIn(c.id),true)}</a>`).join('')}
       <a class="citycard add" href="#cities"><div><h3>+ Add a city</h3><p>Expand to city 4, 5, 6 and beyond</p></div></a>
     </div>
     ${T.n?`<div class="kpis">
@@ -548,7 +620,7 @@ function homeView(){
     </div>`:startPanel()}
   </div></div>
   ${T.n?`<section class="band"><div class="wrap grid2">
-    <div class="panel"><h3>City vs city</h3><p class="mute small">Follow-back rate on finished attempts.</p>
+    <div class="panel"><h3>City vs city</h3><p class="mute small">Waiting accounts count as not followed back yet.</p>
       <div class="rows">${cs.map(({c,r})=>brow(`<a href="#${c.id}">${esc(c.name)}</a>`,(r.rate||0)/maxRate,c.color,pct(r.rate),r.res+' tried')).join('')}</div></div>
     <div class="panel"><h3>By area code</h3><p class="mute small">Each account gets its city's main area code. Change it on the Accounts page.</p>
       <div class="rows">${codeRows.map(x=>brow(esc(x.k),x.r.rate||0,x.color,pct(x.r.rate),x.r.res+' tried')).join('')}</div></div>
@@ -557,7 +629,8 @@ function homeView(){
     <div class="panel"><h3>Rate by the week you followed</h3><p class="mute small">The last 12 weeks, counting only follows older than the waiting window. Gold is all cities combined.</p>${trendSVG({labels:wk.labels,series})}
       <div class="legend" style="margin-top:8px">${series.map(s=>`<span style="--k:${s.color}">${esc(s.name)}</span>`).join('')}</div></div>
     ${mutualPanel(tr,'#ffd23f','Do mutuals help? (all cities)')}
-  </div></section>`:''}`;
+  </div></section>`:''}
+  <section class="band"><div class="wrap grid2">${growthPanel()}${pacePanel()}</div></section>`;
 }
 function cityView(c){
   const list=inCity(c.id),r=calc(list),wk=weekly(list),mut=list.filter(a=>a.on&&a.in).length;
@@ -575,6 +648,8 @@ function cityView(c){
     <div class="kpi"><b style="color:${c.color}">${mut}</b><span>Current mutuals</span></div>
     <div class="kpi"><b>${r.pending}</b><span>Waiting</span></div>
   </div>
+  ${goalBar(c,mut,false)}
+  <label class="small mute" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px">Mutuals goal for ${esc(c.name)} <input type="number" min="0" max="100000" value="${S.goals[c.id]||''}" placeholder="e.g. 50" data-goal="${c.id}" style="width:120px" aria-label="Mutuals goal"> ${S.goals[c.id]?'':'<span>Set a target to see a progress bar.</span>'}</label>
   ${r.n?stackBar(r):startPanel()}
   </div></div>
   ${r.n?`<section class="band" style="--c:${c.color}"><div class="wrap grid2">
@@ -605,7 +680,7 @@ function importView(){
   const opts=`<option value="">Choose city…</option>${cities().map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}<option value="x">Ignore (not part of the experiment)</option>`;
   const locked=S.mode==='db'&&!S.loaded,li=S.lastImport;
   return `<div class="hero" style="--c:#ffd23f"><div class="wrap grid2">
-    <div><h1>Import & tag</h1><p class="lead">Drop in your Instagram export. The hub works out who followed you back and who unfollowed. Then you tag new follows by city. Still waiting on the export? <a href="#quick" data-act="to-quick">Log follows by hand</a> instead.</p>
+    <div><h1>Import & tag</h1><p class="lead">Drop in your Instagram export. The hub works out who followed you back and who unfollowed. Then you tag new follows by city. Still waiting on the export? <a href="#quick" data-act="to-quick">Log follows by hand</a> instead. Moving to another browser? <a href="#backup" data-act="to-backup">Back up your data</a>.</p>
       <h3 style="margin-top:20px">Get your export from Instagram</h3>
       <ol class="steps"><li>In the Instagram app go to <b>Settings → Accounts Center → Your information and permissions → Export your information</b>.</li>
       <li>Choose <b>Create export → Export to device</b>, then <b>Customize information</b> and keep only <b>Followers and following</b>.</li>
@@ -624,7 +699,7 @@ function importView(){
     <p class="mute">Works right now with no export. When your export arrives, import it and it will update the same accounts.</p>
     ${S.quickMsg?`<div class="msg">${S.quickMsg}</div>`:''}
     <div class="grid2" style="margin-top:14px">
-      <div class="panel"><h3>1. Log who you followed</h3><p class="mute small">Type usernames, or copy your <b>Following</b> list from instagram.com and paste it in. The display name under each username is skipped, and you review the list before anything saves.</p>
+      <div class="panel"><h3>1. Log who you followed</h3><div style="margin:6px 0 10px">${paceMeter(S.preview?S.preview.items.filter(i=>i.ok).length:0)}</div><p class="mute small">Type usernames, or copy your <b>Following</b> list from instagram.com and paste it in. The display name under each username is skipped, and you review the list before anything saves.</p>
         ${S.preview?previewBox():`<div class="form"><label class="full">Usernames<textarea id="qa-list" placeholder="@lakeland.eats&#10;swan_city_runner&#10;https://www.instagram.com/someone"></textarea></label>
         <label>City<select id="qa-city">${cities().map(c=>`<option value="${c.id}" ${S.qaCity===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="" ${S.qaCity===''?'selected':''}>Tag later</option></select></label>
         <label>Date followed<input type="date" id="qa-date" value="${S.qaDate||dayKey(now())}"></label>
@@ -633,9 +708,10 @@ function importView(){
         <div class="form"><label class="full">Followers list<textarea id="qa-fol" placeholder="Paste the copied followers list here" style="min-height:150px"></textarea></label>
         <div class="full"><button data-act="qa-fol" ${S.mode==='demo'?'disabled':''}>Find follow-backs</button></div></div></div>
     </div>
-    ${(()=>{const qc=S.qc||cities()[0].id,list=inCity(qc).filter(a=>!a.in&&a.on&&!a.pre).sort((a,b)=>b.ft-a.ft);return `<div class="panel" style="margin-top:22px"><div class="gh" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h3>3. Or check them off one by one</h3><p class="mute small" style="margin:0">Accounts that haven't followed you back yet. Tap an account to open it on Instagram.</p></div>
-      <select id="qc" aria-label="City to check">${cities().map(c=>`<option value="${c.id}" ${qc===c.id?'selected':''}>${esc(c.name)} (${inCity(c.id).filter(a=>!a.in&&a.on&&!a.pre).length})</option>`).join('')}</select></div>
-      ${list.length?`<div class="recent">${list.slice(0,60).map(a=>{const st=status(a);return `<div><a href="${igLink(a.u)}" target="_blank" rel="noopener">@${esc(a.u)}</a><span class="chip s-${st}">${STAT[st][0]}</span><span style="display:flex;gap:6px"><button data-act="mark-back" data-u="${esc(a.u)}" style="min-height:36px;padding:0 12px">Followed back</button><button class="ghost" data-act="mark-drop" data-u="${esc(a.u)}" style="min-height:36px;padding:0 12px">I unfollowed</button></span></div>`}).join('')}</div>${list.length>60?`<p class="mute small" style="margin-top:8px">Showing the newest 60 of ${list.length}.</p>`:''}`:'<div class="empty" style="margin-top:12px">Nobody waiting in this city.</div>'}</div>`})()}
+    ${(()=>{const qc=S.qc||cities()[0].id,list=inCity(qc).filter(a=>!a.in&&a.on&&!a.pre).sort((a,b)=>b.ft-a.ft);return `<div class="panel" style="margin-top:22px"><div class="gh" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h3>3. Or check them off one by one</h3><p class="mute small" style="margin:0">Accounts that haven't followed you back yet. Tap an account to open it on Instagram. If you've given them enough time, stop waiting and count them as no follow-back. They still switch to followed back if they follow you later.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${(()=>{const w=list.filter(a=>status(a)==='pending').length;return w?`<button class="ghost" data-act="stop-wait" data-c="${qc}">Stop waiting on all ${w}</button>`:''})()}
+      <select id="qc" aria-label="City to check">${cities().map(c=>`<option value="${c.id}" ${qc===c.id?'selected':''}>${esc(c.name)} (${inCity(c.id).filter(a=>!a.in&&a.on&&!a.pre).length})</option>`).join('')}</select></div></div>
+      ${list.length?`<div class="recent">${list.slice(0,60).map(a=>{const st=status(a);return `<div><a href="${igLink(a.u)}" target="_blank" rel="noopener">@${esc(a.u)}</a><span class="chip s-${st}">${STAT[st][0]}</span><span style="display:flex;gap:6px"><button data-act="mark-back" data-u="${esc(a.u)}" style="min-height:36px;padding:0 12px">Followed back</button>${st==='pending'?`<button class="ghost" data-act="mark-done" data-u="${esc(a.u)}" style="min-height:36px;padding:0 12px">Stop waiting</button>`:''}<button class="ghost" data-act="mark-drop" data-u="${esc(a.u)}" style="min-height:36px;padding:0 12px">I unfollowed</button></span></div>`}).join('')}</div>${list.length>60?`<p class="mute small" style="margin-top:8px">Showing the newest 60 of ${list.length}.</p>`:''}`:'<div class="empty" style="margin-top:12px">Nobody waiting in this city.</div>'}</div>`})()}
   </div></section>
   <section class="band" id="tagq"><div class="wrap">
     <h2>Tag new follows by city <span class="mute" style="font-size:.6em">${un.length} untagged</span></h2>
@@ -650,7 +726,14 @@ function importView(){
   <section class="band"><div class="wrap"><h2>Import history</h2>
     ${S.wipeMsg?`<div class="msg">${S.wipeMsg}</div>`:''}
     ${S.log.length?`<div class="hist">${S.log.slice().reverse().slice(0,20).map(e=>`<div><span>${new Date(e.t*1000).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span><span class="mute">${e.fo??'–'} followers · ${e.fi??'–'} following</span><span>${e.added} new follows · ${e.newBacks} new follow-backs</span><b>${pct(e.rate)}</b></div>`).join('')}</div>`:'<div class="empty">No imports yet.</div>'}
-    <div class="panel" style="margin-top:26px;border-color:#ff5d7a66"><h3>Erase my data</h3><p class="mute small">Deletes every tracked account, follow-back and import record. Your cities and the waiting-window setting stay. This can't be undone.</p>
+    <div class="panel" style="margin-top:26px" id="backup"><h3>Back up or move your data</h3>
+      <p class="mute small">One file holds everything: every account and its city, follow-backs, your added cities, settings and import history. Download it here, then use Restore in any other browser or device. Restoring replaces what's there with an exact copy.</p>
+      ${S.backupMsg?`<div class="msg${S.backupErr?' err':''}" style="margin-bottom:12px">${S.backupMsg}</div>`:''}
+      ${S.restore?`<div class="msg" style="margin-bottom:12px"><b>Ready to restore ${S.restore.acc.length} accounts</b> from a backup made ${new Date(S.restore.exported*1000).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}${S.restore.custom.length?`, plus ${S.restore.custom.length} added cit${S.restore.custom.length===1?'y':'ies'}`:''}. This replaces the ${S.acc.size} accounts in this browser.
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button data-act="restore-go">Replace with backup</button><button class="ghost" data-act="restore-cancel">Cancel</button></div></div>`:''}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button data-act="backup" ${S.mode==='demo'?'disabled':''}>Download backup</button>
+        <label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);font-weight:700;cursor:pointer">Restore backup<input type="file" data-restore accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px" ${S.mode==='demo'||(S.mode==='db'&&!S.loaded)?'disabled':''}></label></div></div>
+    <div class="panel" style="margin-top:22px;border-color:#ff5d7a66"><h3>Erase my data</h3><p class="mute small">Deletes every tracked account, follow-back and import record. Your cities and the waiting-window setting stay. This can't be undone.</p>
       <button class="ghost" data-act="wipe" style="border-color:var(--bad);color:var(--bad)" ${S.mode==='demo'||(S.mode==='db'&&!S.loaded)?'disabled':''}>Erase all tracking data</button></div>
   </div></section>`;
 }
@@ -680,7 +763,13 @@ function citiesView(){
   return `<div class="hero" style="--c:#b77bff"><div class="wrap"><h1>Cities</h1><p class="lead">Add city 4, 5, 6 and more whenever you're ready. Each one gets its own page, nav link and stats.</p>
     <div class="citylist">${cities().map(c=>{const r=calc(inCity(c.id)),cu=!BUILT.includes(c);return `<div class="cl" style="--c:${c.color}"><div><h3 style="margin:0">${esc(c.name)}, ${esc(c.st||c.state)}</h3><span class="mute small">Area codes ${c.codes.map(esc).join(', ')} · ${r.n} tracked · ${pct(r.rate)} follow-back</span></div>
       <div class="ga"><a href="#${c.id}"><button class="ghost">Open</button></a>${cu?`<button class="ghost" data-act="del-city" data-id="${c.id}">Remove</button>`:''}</div></div>`}).join('')}</div>
-    <div class="panel" style="margin-top:26px"><h2>Add a city</h2>
+    <div class="panel" style="margin-top:26px"><h2>Up next</h2><p class="mute small">Line up cities 4, 5, 6 and beyond. Put them in order, and when you're ready, Start tracking fills in the Add a city form.</p>
+      ${S.next.length?`<div class="citylist">${S.next.map((n,i)=>`<div class="cl" style="--c:#6f6590"><div><h3 style="margin:0">${i+1}. ${esc(n.name)}${n.state?', '+esc(n.state):''}</h3>${n.why?`<span class="mute small">${esc(n.why)}</span>`:''}</div>
+        <div class="ga"><button class="ghost" data-act="nx-up" data-i="${i}" ${i?'':'disabled'} aria-label="Move up">↑</button><button class="ghost" data-act="nx-down" data-i="${i}" ${i<S.next.length-1?'':'disabled'} aria-label="Move down">↓</button><button data-act="nx-start" data-i="${i}">Start tracking</button><button class="ghost" data-act="nx-del" data-i="${i}">Remove</button></div></div>`).join('')}</div>`:'<div class="empty" style="margin-top:12px">No cities lined up yet.</div>'}
+      <div class="form"><label>City<input id="nx-name" placeholder="Scottsdale"></label><label>State<input id="nx-state" placeholder="AZ"></label>
+        <label class="full">Why this city? (optional)<input id="nx-why" placeholder="Big fitness scene, lots of local accounts"></label>
+        <div class="full"><button class="ghost" data-act="nx-add">Add to Up next</button></div></div></div>
+    <div class="panel" style="margin-top:26px" id="addcity"><h2>Add a city</h2>
     <form id="cityform" class="form">
       <label>City name<input id="nc-name" required placeholder="Scottsdale"></label>
       <label>State<input id="nc-state" required placeholder="Arizona"></label>
@@ -730,6 +819,7 @@ async function doImport(files){
 }
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');if(!t)return;const act=t.dataset.act;
+  if(act==='to-backup'){e.preventDefault();document.getElementById('backup')?.scrollIntoView({behavior:'smooth'});return}
   if(act==='to-tag'){e.preventDefault();document.getElementById('tagq')?.scrollIntoView({behavior:'smooth'});return}
   if(act==='to-quick'){e.preventDefault();document.getElementById('quick')?.scrollIntoView({behavior:'smooth'});return}
   if(act==='demo-on')demoOn();
@@ -760,12 +850,24 @@ document.addEventListener('click',e=>{
     for(const a of S.acc.values())if(!a.in&&names.has(a.u)){if(!a.fb)a.fb=now();a.in=true;n++;keys.add(bucket(a.u))}
     markDirty([...keys]);$('#qa-fol').value='';
     S.quickMsg=`<b>Found ${n} new follow-back${n===1?'':'s'}</b> among the accounts you're tracking.`;render()}
+  else if(act==='stop-wait'){
+    if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Click again to confirm';return}
+    const keys=new Set();inCity(t.dataset.c).filter(a=>status(a)==='pending').forEach(a=>{a.done=true;keys.add(bucket(a.u))});markDirty([...keys]);render()}
+  else if(act==='mark-done'){const a=S.acc.get(t.dataset.u);if(!a)return;a.done=true;markDirty([bucket(a.u)]);render()}
   else if(act==='mark-back'||act==='mark-drop'){const a=S.acc.get(t.dataset.u);if(!a)return;
     if(act==='mark-back'){if(!a.fb)a.fb=now();a.in=true}else a.on=false;
     markDirty([bucket(a.u)]);render()}
   else if(act==='wipe'){
     if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent=`Click again to erase ${S.acc.size} accounts`;return}
     wipeAll();}
+  else if(act==='backup')downloadBackup();
+  else if(act==='restore-go')applyRestore();
+  else if(act==='restore-cancel'){S.restore=null;render()}
+  else if(act==='log-count'){const v=parseInt($('#fcount').value,10);if(!(v>=0&&v<1e9)){$('#fcount').focus();return}addCount(v);markDirty(['settings']);render()}
+  else if(act==='nx-add'){const name=$('#nx-name').value.trim();if(!name){$('#nx-name').focus();return}S.next.push({name,state:$('#nx-state').value.trim(),why:$('#nx-why').value.trim()});markDirty(['settings']);render()}
+  else if(act==='nx-up'||act==='nx-down'){const i=+t.dataset.i,j=act==='nx-up'?i-1:i+1;if(j<0||j>=S.next.length)return;[S.next[i],S.next[j]]=[S.next[j],S.next[i]];markDirty(['settings']);render()}
+  else if(act==='nx-del'){S.next.splice(+t.dataset.i,1);markDirty(['settings']);render()}
+  else if(act==='nx-start'){const n=S.next[+t.dataset.i];$('#nc-name').value=n.name;$('#nc-state').value=n.state||'';$('#nc-desc').value=n.why||'';S.startedNext=+t.dataset.i;document.getElementById('addcity').scrollIntoView({behavior:'smooth'});$('#nc-codes').focus({preventScroll:true})}
   else if(act==='more-groups'){S.showGroups+=20;render()}
   else if(act==='more-acct'){S.acctLimit+=200;render()}
   else if(act==='filter-city'){S.fc=t.dataset.c;S.fs='';S.q=''}
@@ -776,8 +878,11 @@ document.addEventListener('change',e=>{
   const t=e.target;
   if(t.dataset.tag!==undefined&&t.value!==''||t.dataset.tag!==undefined&&location.hash==='#accounts'){tag(t.dataset.tag,t.value);if(location.hash==='#import'){t.closest('.urow').style.opacity=.35}else render();nav((location.hash||'#home').slice(1))}
   else if(t.dataset.ac!==undefined){const a=S.acc.get(t.dataset.ac);if(a){a.ac=t.value.replace(/\D/g,'').slice(0,3);markDirty([bucket(a.u)])}}
+  else if(t.dataset.act==='limit'){S.dailyLimit=Math.max(5,Math.min(500,parseInt(t.value)||60));markDirty(['settings']);render()}
+  else if(t.dataset.goal!==undefined){const v=parseInt(t.value,10);if(v>0)S.goals[t.dataset.goal]=v;else delete S.goals[t.dataset.goal];markDirty(['settings']);render()}
   else if(t.dataset.act==='pending'){const v=Math.max(1,Math.min(60,parseInt(t.value)||7));S.pendingDays=v;markDirty(['settings'])}
   else if(t.dataset.pv!==undefined&&S.preview){S.preview.items[+t.dataset.pv].ok=t.checked;const n=S.preview.items.filter(i=>i.ok).length;$('#pv-save').textContent=`Add ${n} follow${n===1?'':'s'}`}
+  else if(t.dataset.restore!==undefined&&t.files.length){readBackup(t.files[0]);t.value=''}
   else if(t.id==='qc'){S.qc=t.value;render()}
   else if(t.id==='fc'){S.fc=t.value;S.acctLimit=100;render()}
   else if(t.id==='fs'){S.fs=t.value;S.acctLimit=100;render()}
@@ -796,6 +901,7 @@ document.addEventListener('submit',e=>{
   S.custom.push({id,name,state:v('nc-state'),st:v('nc-state'),codes:codes.length?codes:['?'],region:v('nc-region').split(',').map(x=>x.trim()).filter(Boolean),color:$('#nc-color').value,tag:v('nc-desc'),
     facts:[['State',v('nc-state')],['Area codes',codes.join(', ')]],highlights:lines($('#nc-high').value),hashtags:['#'+id.replace(/-/g,'')],
     schools:lines($('#nc-schools').value).map(l=>{const [n,d]=l.split(/\s+[—–-]\s+/);return {n,t:'School',g:'9–12',m:'',d:d||''}})});
+  if(S.startedNext!=null&&S.next[S.startedNext]&&S.next[S.startedNext].name===name)S.next.splice(S.startedNext,1);S.startedNext=null;
   markDirty(['settings']);e.target.reset();location.hash='#'+id;
 });
 document.addEventListener('dragover',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();d.classList.add('over')}});
