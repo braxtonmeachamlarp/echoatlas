@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo Atlas</title>
+<meta name="claude:search" content="A dark, colorful dashboard for tracking an Instagram follow-for-follow experiment by city. Import an Instagram data export, tag new follows by city, and see follow-back success rates by city and phone area code, plus whether mutual follows raise the rate. Each city has its own page with local facts and a guide to area high schools. Similar to a social media growth tracker or follower analytics hub.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#130e22;--s1:#1c1531;--s2:#261d42;--line:#3a2f60;--ink:#f6f1ff;--mute:#b6abd8;--sun:#ffd23f;--good:#3ee39b;--bad:#ff5d7a;--wait:#ffb547;--off:#6f6590;--c:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,"DM Sans",sans-serif;font-weight:700;line-height:1.08;margin:0 0 .4em}
+h1{font-size:clamp(32px,6vw,52px)}h2{font-size:clamp(22px,3.2vw,30px)}h3{font-size:18px}
+a{color:inherit}p{margin:0 0 .8em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.mute{color:var(--mute)}.small{font-size:13px}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--sun);color:#1a1300;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button:hover{filter:brightness(1.08)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+select,input,textarea{min-height:44px;background:var(--s2);border:1.5px solid var(--line);border-radius:12px;padding:8px 12px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:#130e22ee;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar1{display:flex;align-items:center;gap:16px;min-height:64px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:Unbounded,system-ui,sans-serif;font-weight:700;font-size:17px;flex:none}
+.logo i{width:30px;height:30px;border-radius:50%;background:conic-gradient(#ff7a59 0 33%,#b77bff 0 66%,#2fd3c4 0);box-shadow:0 0 0 4px #ffffff10}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1}
+nav a{flex:none;text-decoration:none;padding:10px 14px;border-radius:999px;color:var(--mute);font-weight:500;white-space:nowrap}
+nav a.on{background:var(--s2);color:var(--ink)}
+nav a .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
+nav a .badge{background:var(--sun);color:#1a1300;border-radius:999px;font-size:12px;font-weight:700;padding:1px 7px;margin-left:6px}
+#sync{flex:none;font-size:13px;color:var(--mute);white-space:nowrap}
+#demo-band{display:none;background:var(--sun);color:#1a1300;font-weight:500;font-size:14px}
+#demo-band .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:44px;flex-wrap:wrap}
+#demo-band button{background:#1a1300;color:var(--sun);min-height:34px}
+@media(max-width:700px){#sync{display:none}}
+</style>
+<header>
+  <div class="wrap bar1">
+    <a class="logo" href="#home"><i></i>Echo Atlas</a>
+    <nav id="nav"></nav>
+    <span id="sync">Connecting…</span>
+  </div>
+  <div id="demo-band"><div class="wrap"><span>You're viewing sample data. It isn't saved, and your real data is untouched.</span><button data-act="demo-off">Exit sample data</button></div></div>
+</header>
+
+<style>
+main{padding-bottom:60px}
+.hero{padding:44px 0 30px;background:radial-gradient(1200px 400px at 85% -10%,color-mix(in srgb,var(--c) 30%,transparent),transparent 70%),radial-gradient(800px 300px at 0% 0%,#b77bff22,transparent 70%)}
+.hero p.lead{font-size:18px;color:var(--mute);max-width:60ch}
+.cards3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:26px}
+.citycard{position:relative;display:block;text-decoration:none;border-radius:26px;padding:22px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 38%,#1c1531),#1c1531 70%);border:1.5px solid color-mix(in srgb,var(--c) 55%,transparent);overflow:hidden;transition:transform .2s}
+.citycard:hover{transform:translateY(-3px)}
+.citycard .top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.citycard h3{font-size:24px;margin:0}
+.citycard .st{color:var(--mute);font-size:14px}
+.citycard .nums{display:flex;gap:16px;margin-top:16px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.citycard .nums b{display:block;color:var(--ink);font-size:20px;font-family:Unbounded}
+.citycard.add{display:grid;place-items:center;text-align:center;border-style:dashed;background:transparent;--c:#6f6590;min-height:200px;color:var(--mute)}
+.ring{--p:0;--c:var(--sun);--sz:120px;width:var(--sz);height:var(--sz);flex:none;border-radius:50%;display:grid;place-items:center;align-content:center;text-align:center;background:conic-gradient(var(--c) calc(var(--p)*1%),#ffffff14 0);position:relative}
+.ring::before{content:"";position:absolute;inset:12px;border-radius:50%;background:#1a132e}
+.ring b,.ring span{position:relative}
+.ring b{font-family:Unbounded,system-ui,sans-serif;font-size:calc(var(--sz)*.22);line-height:1}
+.ring span{font-size:12px;color:var(--mute);margin-top:4px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:26px 0 0}
+.kpi{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:16px}
+.kpi b{display:block;font-family:Unbounded,system-ui,sans-serif;font-size:28px;line-height:1.1}
+.kpi span{color:var(--mute);font-size:14px}
+section.band{padding:34px 0;border-top:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:22px;padding:22px}
+.panel h3{margin-bottom:4px}
+.rows{display:grid;gap:10px;margin-top:14px}
+.brow{display:grid;grid-template-columns:minmax(70px,9em) minmax(0,1fr) auto;gap:12px;align-items:center;font-size:15px}
+.brow .tr{height:16px;border-radius:999px;background:#ffffff10;overflow:hidden}
+.brow .tr i{display:block;height:100%;border-radius:999px}
+.brow b{font-family:Unbounded,system-ui,sans-serif;font-size:14px;min-width:4.5em;text-align:end}
+.brow small{color:var(--mute);font-weight:400;font-family:"DM Sans"}
+.stack{display:flex;height:22px;border-radius:999px;overflow:hidden;background:#ffffff10;margin:14px 0 10px}
+.stack i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--k);margin-right:6px}
+svg.trend{width:100%;height:220px;display:block;margin-top:12px}
+.empty{padding:30px;text-align:center;color:var(--mute);border:1.5px dashed var(--line);border-radius:22px}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+.s-back{background:#3ee39b22;color:var(--good)}.s-lost{background:#ffb54722;color:var(--wait)}.s-no,.s-dropped{background:#ff5d7a22;color:var(--bad)}.s-pending{background:#ffffff14;color:var(--mute)}.s-pre{background:#b77bff22;color:#cfa8ff}
+</style>
+<main id="app">
+  <div class="hero"><div class="wrap"><h1>Echo Atlas</h1><p class="lead">Loading your tracker…</p></div></div>
+</main>
+
+<style>
+.cityhero{padding:40px 0 30px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 34%,var(--bg)),var(--bg))}
+.cityhero .row{display:flex;gap:28px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.cityhero .nick{font-family:Unbounded,system-ui,sans-serif;color:var(--c);font-size:15px;margin-bottom:6px}
+.codes{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.codes span{background:#00000040;border:1px solid color-mix(in srgb,var(--c) 60%,transparent);padding:4px 12px;border-radius:999px;font-weight:700}
+.codes span.rg{background:color-mix(in srgb,var(--c) 30%,transparent);border-color:transparent;font-weight:500}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px}
+.fact{background:var(--s2);border-radius:16px;padding:14px}
+.fact span{display:block;color:var(--mute);font-size:13px}
+.fact b{font-weight:500}
+ul.hl{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+ul.hl li{padding-left:22px;position:relative}
+ul.hl li::before{content:"";position:absolute;left:4px;top:.55em;width:9px;height:9px;border-radius:50%;background:var(--c)}
+.schools{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px;margin-top:16px}
+.school{background:var(--s1);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:18px;padding:18px}
+.school h3{font-size:16px;margin-bottom:6px}
+.school .meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.school .meta span{font-size:12px;font-weight:700;background:var(--s2);padding:3px 9px;border-radius:999px;color:var(--mute)}
+.school p{font-size:15px;color:var(--mute);margin:0}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tags span{background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--ink);padding:6px 12px;border-radius:999px;font-weight:500}
+.recent{display:grid;gap:8px;margin-top:12px}
+.recent div{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 12px;background:var(--s2);border-radius:12px;font-size:15px}
+.recent a{text-decoration:none;overflow:hidden;text-overflow:ellipsis}
+</style>
+
+<style>
+.drop{display:grid;place-items:center;text-align:center;gap:10px;padding:34px 20px;border:2px dashed var(--line);border-radius:24px;background:var(--s1);transition:.2s}
+.drop.over{border-color:var(--sun);background:#ffd23f12}
+.drop input{max-width:100%}
+ol.steps{margin:10px 0 0;padding-left:22px;display:grid;gap:6px;color:var(--mute)}
+ol.steps b{color:var(--ink)}
+.msg{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--s2)}
+.msg.err{background:#ff5d7a22}
+.group{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-top:12px}
+.group .gh{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.group .gh b{font-family:Unbounded,system-ui,sans-serif;font-size:15px}
+.group .ga{display:flex;gap:8px;flex-wrap:wrap}
+.group details{margin-top:8px}
+.group summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px}
+.urow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px);gap:8px;align-items:center;padding:4px 0}
+.urow a{text-decoration:none;overflow:hidden;text-overflow:ellipsis}
+.urow select{min-height:38px;padding:4px 8px}
+.pvi{display:inline-flex;align-items:center;gap:6px;background:var(--s2);border-radius:999px;padding:6px 12px;font-size:15px;cursor:pointer}
+.pvi input{min-height:0;width:18px;height:18px;accent-color:var(--sun)}
+.pvi.nm{opacity:.55}
+.pvi:has(input:checked){opacity:1;outline:1.5px solid var(--sun)}
+.hist{display:grid;gap:6px;margin-top:10px;font-size:14px}
+.hist div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--s2);border-radius:10px;padding:8px 12px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.filters input{flex:1 1 220px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;color:var(--mute);font-weight:500;font-size:13px;padding:8px}
+td{padding:8px;border-top:1px solid var(--line);vertical-align:middle}
+td select,td input{min-height:38px;padding:4px 8px;width:100%;max-width:170px}
+td a{text-decoration:none}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:12px}
+.form label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.form .full{grid-column:1/-1}
+.form textarea{min-height:90px}
+.citylist{display:grid;gap:12px;margin-top:14px}
+.cl{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--s1);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:16px;padding:14px 16px}
+.cl .ga{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){table{font-size:13px}.stack2 thead{display:none}.stack2 tr{display:grid;padding-block:10px}.stack2 td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack2 td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}}
+footer{border-top:1px solid var(--line);padding:24px 0;color:var(--mute);font-size:13px}
+</style>
+<footer><div class="wrap">Your tracking data is stored privately under your account. City facts: 2020 U.S. Census populations; school details from state and district directories and SchoolDigger, so check with each school for current info.</div></footer>
+
+<script>
+{
+/* ---------- city content ---------- */
+const BUILT=[
+{id:'lakeland',name:'Lakeland',state:'Florida',st:'FL',codes:['863'],region:['Central Florida','Polk County'],color:'#ff7a59',nick:'Swan City',
+ tag:'Lakes, swans and Publix country, halfway between Tampa and Orlando on I-4.',
+ facts:[['Population','112,641 (2020 census)'],['County','Polk'],['Area code','863'],['Time zone','Eastern'],['Colleges','Florida Southern, Southeastern University, Florida Poly'],['Known for','38 named lakes, the Lake Mirror swans, Publix HQ']],
+ highlights:['Lake Mirror and Munn Park, the heart of downtown','The 3-mile Lake Hollingsworth loop for walking and biking','Florida Southern College and its Frank Lloyd Wright buildings','Detroit Tigers spring training at Publix Field at Joker Marchant Stadium','Bonnet Springs Park on the west side of downtown','Concerts and events at the RP Funding Center'],
+ hashtags:['#lakelandfl','#swancity','#lakelandflorida','#polkcounty','#863'],
+ schools:[
+  {n:'Lakeland Senior High',t:'Public',g:'9–12',m:'Dreadnaughts',d:'Historic school near Lake Hollingsworth with an IB program. About 2,000 students.'},
+  {n:'George W. Jenkins Senior High',t:'Public',g:'9–12',m:'Eagles',d:'Serves south Lakeland and the Lakeland Highlands area.'},
+  {n:'Kathleen Senior High',t:'Public',g:'9–12',m:'Red Devils',d:'West/northwest Lakeland on Red Devil Way. About 1,850 students.'},
+  {n:'Lake Gibson Senior High',t:'Public',g:'9–12',m:'Braves',d:'Serves north Lakeland near Lake Gibson.'},
+  {n:'Tenoroc High',t:'Public',g:'9–12',m:'Titans',d:'East Lakeland on Saddle Creek Rd. About 1,100 students.'},
+  {n:'Harrison School for the Arts',t:'Public magnet',g:'9–12',m:'Arts magnet',d:'Audition-based arts school next to Lakeland High. Students take dance, music, theatre, visual arts and more.'},
+  {n:'McKeel Academy of Technology',t:'Charter',g:'Middle & high',m:'Wildcats',d:'Highly ranked charter school with a STEM focus.'},
+  {n:'Polk State Lakeland Collegiate High',t:'Charter',g:'11–12',m:'Dual enrollment',d:'On the Polk State campus. Juniors and seniors earn college credit, and it ranks among Florida\u2019s top public high schools.'},
+  {n:'Lakeland Christian School',t:'Private',g:'PK–12',m:'Vikings',d:'Large private Christian school in south Lakeland.'},
+  {n:'Santa Fe Catholic High',t:'Private',g:'9–12',m:'Crusaders',d:'Catholic college-prep high school serving Polk County.'}]},
+{id:'napa',name:'Napa',state:'California',st:'CA',codes:['707'],region:['Bay Area','Wine Country'],color:'#b77bff',nick:'Napa Valley',
+ tag:'The gateway to Napa Valley, a riverfront downtown surrounded by vineyards.',
+ facts:[['Population','79,246 (2020 census)'],['County','Napa'],['Area code','707'],['Time zone','Pacific'],['College','Napa Valley College'],['Known for','Wineries, food scene, BottleRock festival']],
+ highlights:['Oxbow Public Market for food halls and local makers','Downtown riverfront and First Street dining','The Napa Valley Wine Train','BottleRock Napa Valley music festival every Memorial Day weekend','Shows at the Uptown Theatre','Hiking at Skyline Wilderness Park and Alston Park'],
+ hashtags:['#napa','#napavalley','#napavalleywine','#winecountry','#707'],
+ schools:[
+  {n:'Napa High',t:'Public',g:'9–12',m:'Grizzlies',d:'Napa Valley Unified\u2019s oldest high school, in central Napa.'},
+  {n:'Vintage High',t:'Public',g:'9–12',m:'Crushers',d:'North Napa campus. Napa High\u2019s cross-town rival.'},
+  {n:'American Canyon High',t:'Public',g:'9–12',m:'Wolves',d:'Napa Valley Unified school in American Canyon, just south of Napa.'},
+  {n:'New Technology High',t:'Public choice',g:'9–12',m:'Project-based',d:'Small school of choice built around project-based, tech-heavy learning.'},
+  {n:'Valley Oak High',t:'Public',g:'9–12',m:'Continuation',d:'Continuation high school in Napa Valley Unified.'},
+  {n:'Justin-Siena',t:'Private',g:'9–12',m:'Braves',d:'Catholic college-prep high school in north Napa.'},
+  {n:'Napa Christian Campus of Education',t:'Private',g:'K–12',m:'Christian',d:'Private K–12 campus in Napa.'},
+  {n:'St. Helena High',t:'Public',g:'9–12',m:'Saints',d:'Up-valley in St. Helena, about 20 minutes north.'},
+  {n:'Calistoga Junior/Senior High',t:'Public',g:'7–12',m:'Wildcats',d:'Small school at the north end of the valley.'}]},
+{id:'bellevue',name:'Bellevue',state:'Washington',st:'WA',codes:['425'],region:['PNW','Eastside'],color:'#2fd3c4',nick:'City in a Park',
+ tag:'The Eastside\u2019s tech hub across Lake Washington from Seattle.',
+ facts:[['Population','151,854 (2020 census)'],['County','King'],['Area code','425'],['Time zone','Pacific'],['College','Bellevue College'],['Known for','Tech jobs (T-Mobile HQ, Amazon offices), parks, shopping']],
+ highlights:['Downtown Park and its waterfall','Bellevue Square and The Bellevue Collection','Bellevue Botanical Garden, with Garden d\u2019Lights in winter','Kelsey Creek Farm','Meydenbauer Bay Park on Lake Washington','Snowflake Lane holiday parade downtown'],
+ hashtags:['#bellevuewa','#bellevue','#eastside','#pnw','#425'],
+ schools:[
+  {n:'Bellevue High',t:'Public',g:'9–12',m:'Wolverines',d:'On Wolverine Way near downtown. About 1,650 students and ranked in the top 10% in Washington.'},
+  {n:'Newport High',t:'Public',g:'9–12',m:'Knights',d:'South Bellevue. About 1,850 students and one of the state\u2019s top-ranked schools.'},
+  {n:'Interlake High',t:'Public',g:'9–12',m:'Saints',d:'North Bellevue, home to the district\u2019s IB program.'},
+  {n:'Sammamish High',t:'Public',g:'9–12',m:'Totems',d:'In Bellevue despite the name, known for project-based learning.'},
+  {n:'International School',t:'Public choice',g:'6–12',m:'No WIAA sports',d:'Lottery-entry school, regularly ranked #1–2 in Washington. Students play sports at their home high school.'},
+  {n:'Big Picture School',t:'Public choice',g:'6–12',m:'Internship-based',d:'Small school built around student-designed learning and internships.'},
+  {n:'Forest Ridge School of the Sacred Heart',t:'Private',g:'5–12',m:'Ravens',d:'Independent Catholic school for girls on Somerset hill.'},
+  {n:'Bellevue Christian School',t:'Private',g:'PK–12',m:'Vikings',d:'Private Christian school with a secondary campus in Clyde Hill.'}]}
+];
+
+/* ---------- state ---------- */
+const S={acc:new Map(),custom:[],pendingDays:7,log:[],mode:'connecting',loaded:false,real:null,lastImport:null,showGroups:20,acctLimit:100,closedDays:new Set(),qaCity:null,qaDate:null};
+let db=null,col=null;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=()=>Math.floor(Date.now()/1000);
+const pct=x=>x==null?'—':Math.round(x*100)+'%';
+const fmt=ts=>ts?new Date(ts*1000).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'—';
+const dayKey=ts=>{const d=new Date(ts*1000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const cities=()=>BUILT.concat(S.custom);
+const cityOf=id=>cities().find(c=>c.id===id);
+const bucket=u=>'b_'+(/[a-z0-9]/.test(u[0])?u[0]:'_');
+const igLink=u=>'https://www.instagram.com/'+encodeURIComponent(u)+'/';
+const STAT={back:['Followed back','var(--good)'],lost:['Followed, then left','var(--wait)'],no:['No follow-back','var(--bad)'],dropped:['You unfollowed','#c2405c'],pending:['Waiting','var(--off)'],pre:['Already followed you','#b77bff']};
+
+function status(a,t=now()){
+  if(a.pre)return 'pre';
+  if(a.fb&&a.in)return 'back';
+  if(a.fb&&!a.in)return 'lost';
+  if(!a.on)return 'dropped';
+  return (t-a.ft)/86400<=S.pendingDays?'pending':'no';
+}
+function calc(list){
+  const r={n:list.length,back:0,lost:0,no:0,dropped:0,pending:0,pre:0},t=now();
+  for(const a of list)r[status(a,t)]++;
+  r.won=r.back+r.lost;r.res=r.won+r.no+r.dropped;r.rate=r.res?r.won/r.res:null;return r;
+}
+const all=()=>[...S.acc.values()];
+const tracked=()=>all().filter(a=>a.c&&a.c!=='x');
+const inCity=id=>all().filter(a=>a.c===id);
+const untagged=()=>all().filter(a=>!a.c);
+
+/* ---------- storage ---------- */
+let dirty=new Set(),busy=false,timer=null;
+function setSync(t){$('#sync').textContent=t}
+function markDirty(keys){
+  if(S.mode==='demo')return;
+  keys.forEach(k=>dirty.add(k));clearTimeout(timer);timer=setTimeout(flush,500);setSync('Saving…');
+}
+function payload(k){
+  if(k==='settings')return {pendingDays:S.pendingDays,custom:S.custom};
+  if(k==='log')return {entries:S.log.slice(-200)};
+  return {list:all().filter(a=>bucket(a.u)===k)};
+}
+async function flush(){
+  if(busy){timer=setTimeout(flush,400);return}
+  busy=true;
+  try{
+    if(S.mode==='local'){dirty.clear();saveLocal()}
+    while(dirty.size){const k=dirty.values().next().value;dirty.delete(k);await db.doc(col+'/'+k).set(payload(k))}
+    setSync(S.mode==='local'?'Saved on this device':'Saved · synced');
+  }catch(e){setSync('Save failed. Try again.');console.error(e)}
+  busy=false;
+}
+function saveLocal(){try{localStorage.setItem('fbh1',JSON.stringify({acc:all(),custom:S.custom,pendingDays:S.pendingDays,log:S.log}))}catch(e){setSync('Could not save in this browser')}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem('fbh1')||'null');if(d){S.acc=new Map(d.acc.map(a=>[a.u,a]));S.custom=d.custom||[];S.pendingDays=d.pendingDays||7;S.log=d.log||[]}}catch(e){}}
+function applySnap(snap){
+  if(busy||dirty.size||S.mode==='demo')return;
+  const acc=new Map();let custom=[],pd=7,log=[];
+  for(const d of snap.docs){
+    const v=d.data()||{};
+    if(d.id==='settings'){custom=Array.isArray(v.custom)?v.custom.map(c=>({...c})):[];pd=v.pendingDays||7}
+    else if(d.id==='log'){log=Array.isArray(v.entries)?v.entries.map(e=>({...e})):[]}
+    else if(d.id.startsWith('b_')&&Array.isArray(v.list))for(const a of v.list)acc.set(a.u,{...a});
+  }
+  S.acc=acc;S.custom=custom;S.pendingDays=pd;S.log=log;
+}
+async function initStore(){
+  let fell=setTimeout(()=>{if(S.mode==='connecting'){setSync('Still connecting…')}},10000);
+  try{
+    const use=window.claude&&window.claude.use;
+    const [dbx,user]=use?await Promise.all([window.claude.use('db'),window.claude.use('user')]):[null,null];
+    if(dbx&&user){
+      const uid=await user.id();
+      if(uid){
+        db=dbx;col='data/users/'+uid;S.mode='db';
+        const t=setTimeout(()=>{if(!S.loaded)setSync('Loading is slow. Check your connection.')},10000);
+        db.collection(col).onSnapshot(snap=>{
+          const cache=snap.metadata&&snap.metadata.fromCache;
+          if(cache&&!snap.docs.length)return;
+          clearTimeout(t);applySnap(snap);
+          if(!cache){S.loaded=true;if(!busy&&!dirty.size)setSync('Synced')}
+          if(S.mode!=='demo')render();
+        },err=>{clearTimeout(t);setSync('Sync error. Refresh to retry.');console.error(err)});
+        clearTimeout(fell);return;
+      }
+    }
+  }catch(e){console.error(e)}
+  clearTimeout(fell);
+  S.mode='local';S.loaded=true;loadLocal();setSync('Saving on this device only');render();
+}
+
+/* ---------- import ---------- */
+const fromHref=h=>{const m=/instagram\.com\/(?:_u\/)?([A-Za-z0-9._]+)/.exec(h||'');return m?m[1]:''};
+function parseJSON(text){
+  const out=new Map();let o;try{o=JSON.parse(text)}catch(e){return null}
+  (function walk(x){
+    if(Array.isArray(x)){x.forEach(walk);return}
+    if(x&&typeof x==='object'){
+      if(Array.isArray(x.string_list_data)){
+        for(const s of x.string_list_data){
+          const u=(s.value||x.title||fromHref(s.href)||'').trim().toLowerCase().replace(/^@/,'');
+          if(u)out.set(u,s.timestamp||now());
+        }
+        return;
+      }
+      Object.values(x).forEach(walk);
+    }
+  })(o);
+  return out;
+}
+function parseHTML(text){
+  const out=new Map(),doc=new DOMParser().parseFromString(text,'text/html');
+  for(const a of doc.querySelectorAll('a[href*="instagram.com"]')){
+    const u=(fromHref(a.getAttribute('href'))||a.textContent).trim().toLowerCase();
+    if(!u||/^(accounts|explore|_u)$/.test(u))continue;
+    let ts=now(),box=a.parentElement;
+    for(let i=0;i<4&&box;i++,box=box.parentElement){
+      const m=box.textContent.replace(a.textContent,'').match(/[A-Z][a-z]{2} \d{1,2}, \d{4}(,? \d{1,2}:\d{2} ?[ap]m)?/i);
+      if(m){const d=Date.parse(m[0].replace(/,(?= \d{1,2}:)/,''));if(!isNaN(d)){ts=Math.floor(d/1000);break}}
+    }
+    out.set(u,ts);
+  }
+  return out;
+}
+function kindOf(name){
+  const b=name.toLowerCase().split('/').pop();
+  if(/^followers(_\d+)?\.(json|html)$/.test(b))return 'followers';
+  if(/^following(_\d+)?\.(json|html)$/.test(b))return 'following';
+  return null;
+}
+function parseNames(text){
+  const out=new Set();
+  for(let w of String(text||'').split(/[\s,;]+/)){
+    const h=fromHref(w);if(h)w=h;
+    w=w.replace(/^@/,'').replace(/[\/?#].*$/,'').toLowerCase();
+    if(/^[a-z0-9._]{2,30}$/.test(w)&&/[a-z0-9]/.test(w)&&!/^(followers|following|follow|remove|verified|search|instagram\.com|www\.instagram\.com)$/.test(w))out.add(w);
+  }
+  return [...out];
+}
+function parseFollowList(text){
+  const lines=String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(lines.length<=1)return parseNames(text).map(u=>({u,ok:true}));
+  const btn=/^(follow|following|follow back|remove|message|requested|verified|followers|search|·)$/i;
+  const out=[],seen=new Set();let prevUser=false;
+  for(const raw of lines){
+    if(btn.test(raw)){prevUser=false;continue}
+    let w=raw;const h=fromHref(w);if(h)w=h;
+    w=w.replace(/^@/,'').replace(/\s*·.*$/,'').replace(/[\/?#].*$/,'').replace(/\s+(follow|following|remove)$/i,'');
+    // usernames are lowercase letters, numbers, dots and underscores with no spaces
+    if(!/^[a-z0-9._]{2,30}$/.test(w)||!/[a-z0-9]/.test(w)||seen.has(w)){prevUser=false;continue}
+    // a plain word right under a username is most likely that person's display name
+    const likelyName=prevUser&&!/[._\d]/.test(w);
+    out.push({u:w,ok:!likelyName,name:likelyName});seen.add(w);
+    prevUser=!likelyName;
+  }
+  return out;
+}
+let zipLib=null;
+function loadZip(){
+  if(window.JSZip)return Promise.resolve(window.JSZip);
+  return zipLib||(zipLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=()=>ok(window.JSZip);s.onerror=()=>no(new Error('Could not load the ZIP reader'));document.head.appendChild(s)}));
+}
+async function readFiles(files){
+  const lists={followers:null,following:null},seen=[];
+  const add=(kind,name,text)=>{
+    const m=/\.html?$/i.test(name)?parseHTML(text):parseJSON(text);
+    if(!m)return;
+    if(!lists[kind])lists[kind]=new Map();
+    for(const [u,t] of m)lists[kind].set(u,t);
+    seen.push(name.split('/').pop());
+  };
+  for(const f of files){
+    if(/\.zip$/i.test(f.name)){
+      const JSZip=await loadZip();const z=await JSZip.loadAsync(f);
+      for(const e of Object.values(z.files)){
+        if(e.dir)continue;const k=kindOf(e.name);
+        if(k&&/followers_and_following|connections|^followers|^following/i.test(e.name))add(k,e.name,await e.async('string'));
+      }
+    }else{
+      const text=await f.text();let k=kindOf(f.name);
+      if(!k&&/\.json$/i.test(f.name)){if(text.includes('relationships_following'))k='following';else if(text.includes('relationships_followers')||/^\s*\[/.test(text))k='followers'}
+      if(k)add(k,f.name,text);
+    }
+  }
+  return {lists,seen};
+}
+function applyImport(fol,fing){
+  const t=now(),touched=new Set();let added=0,newBacks=0;
+  if(fing){
+    for(const [u,ts] of fing){
+      let a=S.acc.get(u);
+      if(!a){a={u,c:'',ac:'',ft:ts,fb:0,on:true,in:false,pre:false,add:t};S.acc.set(u,a);added++}
+      else{if(!a.on)a.on=true;if(ts&&(!a.ft||ts<a.ft))a.ft=ts}
+      touched.add(bucket(u));
+    }
+    for(const a of S.acc.values())if(a.on&&!fing.has(a.u)){a.on=false;touched.add(bucket(a.u))}
+  }
+  if(fol){
+    for(const a of S.acc.values()){
+      if(fol.has(a.u)){
+        const ts=fol.get(a.u);
+        if(!a.fb){a.fb=ts;if(a.ft&&ts<a.ft-3600)a.pre=true;else if(a.c&&a.c!=='x')newBacks++}
+        if(!a.in){a.in=true;touched.add(bucket(a.u))}
+        touched.add(bucket(a.u));
+      }else if(a.in){a.in=false;touched.add(bucket(a.u))}
+    }
+  }
+  const tr=calc(tracked());
+  S.log.push({t,fo:fol?fol.size:null,fi:fing?fing.size:null,added,newBacks,rate:tr.rate});
+  touched.add('log');markDirty([...touched]);
+  return {added,newBacks,fo:fol?fol.size:null,fi:fing?fing.size:null};
+}
+
+async function wipeAll(){
+  clearTimeout(timer);dirty.clear();
+  const keys=new Set(['log','b__']);for(const ch of 'abcdefghijklmnopqrstuvwxyz0123456789')keys.add('b_'+ch);
+  S.acc=new Map();S.log=[];S.preview=null;S.quickMsg='';S.lastImport=null;
+  busy=true;setSync('Erasing…');
+  try{
+    if(S.mode==='local')saveLocal();
+    else for(const k of keys){const d=db.doc(col+'/'+k);if(typeof d.delete==='function')await d.delete();else await d.set(k==='log'?{entries:[]}:{list:[]})}
+    S.wipeMsg='<b>All tracking data erased.</b> You\u2019re starting fresh.';setSync('Saved · synced');
+  }catch(e){S.wipeMsg='Erasing failed partway. Refresh and try again.';setSync('Erase failed');console.error(e)}
+  busy=false;render();
+}
+/* ---------- demo ---------- */
+function demoData(){
+  let seed=7;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let x=Math.imul(seed^seed>>>15,1|seed);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296};
+  const acc=new Map(),t=now(),words=['sun','lake','vine','golden','pnw','swan','coast','river','daily','eats','runs','fit','style','life','vibes','club'];
+  const extra={lakeland:['863','863','863','813'],napa:['707'],bellevue:['425','425','425','206']};
+  const base={lakeland:.22,napa:.17,bellevue:.13};
+  for(const c of BUILT){
+    const n=130+Math.floor(rnd()*90),list=[];
+    for(let i=0;i<n;i++){const day=Math.floor(rnd()*75);list.push(t-day*86400-Math.floor(rnd()*80000))}
+    list.sort((a,b)=>a-b);let m=0;
+    list.forEach((ft,i)=>{
+      const u=(words[Math.floor(rnd()*16)]+'.'+c.id+'.'+words[Math.floor(rnd()*16)]+i).toLowerCase();
+      const a={u,c:c.id,ac:extra[c.id][Math.floor(rnd()*extra[c.id].length)],ft,fb:0,on:true,in:false,pre:false,add:t};
+      const p=Math.min(.78,base[c.id]+m*.006);
+      if(rnd()<.04){a.pre=true;a.fb=ft-86400*20;a.in=true}
+      else if(rnd()<p){a.fb=ft+Math.floor(rnd()*3*86400);if(a.fb<t){a.in=rnd()>.07;m++}else a.fb=0}
+      else if(rnd()<.12&&t-ft>8*86400)a.on=false;
+      acc.set(u,a);
+    });
+  }
+  for(let i=0;i<46;i++){const u='new.follow.'+i;acc.set(u,{u,c:'',ac:'',ft:t-Math.floor(i/15)*86400-3600,fb:0,on:true,in:false,pre:false,add:t})}
+  return acc;
+}
+function demoOn(){S.real={acc:S.acc,custom:S.custom,log:S.log,pd:S.pendingDays,mode:S.mode};S.acc=demoData();S.log=[];S.mode='demo';$('#demo-band').style.display='block';render()}
+function demoOff(){if(!S.real)return;S.acc=S.real.acc;S.custom=S.real.custom;S.log=S.real.log;S.pendingDays=S.real.pd;S.mode=S.real.mode;S.real=null;$('#demo-band').style.display='none';render()}
+
+/* ---------- view helpers ---------- */
+const ring=(rate,color,label,sz=120)=>`<div class="ring" style="--p:${rate==null?0:(rate*100).toFixed(1)};--c:${color};--sz:${sz}px"><b>${pct(rate)}</b><span>${esc(label)}</span></div>`;
+const brow=(label,frac,color,val,sub='')=>`<div class="brow"><span>${label}</span><div class="tr"><i style="width:${Math.max(frac?2:0,(frac||0)*100).toFixed(1)}%;background:${color}"></i></div><b>${val}${sub?` <small>${sub}</small>`:''}</b></div>`;
+function stackBar(r){
+  const keys=['back','lost','no','dropped','pending','pre'],tot=r.n||1;
+  return `<div class="stack">${keys.map(k=>`<i style="width:${r[k]/tot*100}%;background:${STAT[k][1]}" title="${STAT[k][0]}"></i>`).join('')}</div>
+  <div class="legend">${keys.filter(k=>r[k]).map(k=>`<span style="--k:${STAT[k][1]}">${STAT[k][0]} · ${r[k]}</span>`).join('')}</div>`;
+}
+function weekly(list,weeks=12){
+  const start=d=>{const x=new Date(d*1000);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x.getTime()};
+  const t=now(),cur=start(t),W=7*86400000,b=Array.from({length:weeks},()=>({w:0,r:0}));
+  for(const a of list){const s=status(a,t);if(s==='pending'||s==='pre'||(t-a.ft)/86400<=S.pendingDays)continue;const i=weeks-1-Math.round((cur-start(a.ft))/W);if(i<0||i>=weeks)continue;b[i].r++;if(s==='back'||s==='lost')b[i].w++}
+  return {labels:b.map((_,i)=>new Date(cur-(weeks-1-i)*W).toLocaleDateString(undefined,{month:'short',day:'numeric'})),pts:b.map(x=>x.r?x.w/x.r:null),n:b.map(x=>x.r)};
+}
+const BUCKETS=[[0,0,'0'],[1,4,'1–4'],[5,14,'5–14'],[15,29,'15–29'],[30,1e9,'30+']];
+function mutualStudy(list){
+  const fbs=list.filter(a=>a.fb).map(a=>a.fb).sort((a,b)=>a-b);
+  const before=t=>{let lo=0,hi=fbs.length;while(lo<hi){const m=lo+hi>>1;if(fbs[m]<t)lo=m+1;else hi=m}return lo};
+  const out=BUCKETS.map(([lo,hi,l])=>({l,lo,hi,w:0,r:0})),t=now();
+  for(const a of list){const s=status(a,t);if(s==='pending'||s==='pre')continue;const m=before(a.ft);const b=out.find(x=>m>=x.lo&&m<=x.hi);b.r++;if(s==='back'||s==='lost')b.w++}
+  return out;
+}
+const trendData=new Map();let tid=0;
+function trendSVG(series){const id='tr'+(++tid);trendData.set(id,series);return `<svg class="trend" id="${id}" role="img" aria-label="Follow-back rate by week"></svg>`}
+const ro=new ResizeObserver(es=>es.forEach(e=>drawTrend(e.target)));
+function drawTrend(svg){
+  const s=trendData.get(svg.id);if(!s)return;
+  const w=svg.clientWidth,h=220,L=40,R=12,T=12,B=28,n=s.labels.length;
+  const x=i=>L+(w-L-R)*(n<2?0:i/(n-1)),y=v=>T+(h-T-B)*(1-v);
+  let g='';
+  for(const v of [0,.25,.5,.75,1])g+=`<line x1="${L}" x2="${w-R}" y1="${y(v)}" y2="${y(v)}" stroke="#ffffff14"/><text x="${L-8}" y="${y(v)+4}" fill="#b6abd8" font-size="11" text-anchor="end">${v*100}%</text>`;
+  [0,Math.floor((n-1)/2),n-1].forEach(i=>{g+=`<text x="${x(i)}" y="${h-8}" fill="#b6abd8" font-size="11" text-anchor="${i===0?'start':i===n-1?'end':'middle'}">${esc(s.labels[i])}</text>`});
+  for(const se of s.series){
+    let d='',on=false;
+    se.pts.forEach((v,i)=>{if(v==null){on=false;return}d+=(on?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);on=true});
+    g+=`<path d="${d}" fill="none" stroke="${se.color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+    se.pts.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${se.color}"><title>${esc(se.name)} · ${esc(s.labels[i])}: ${pct(v)}</title></circle>`});
+  }
+  svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.innerHTML=g;
+}
+function mutualPanel(list,color,title){
+  const m=mutualStudy(list),max=1,has=m.some(b=>b.r);
+  return `<div class="panel"><h3>${title}</h3><p class="mute small">Follow-back rate grouped by how many people in this city were already mutuals when you followed. If your theory holds, the bars should climb.</p>
+  ${has?`<div class="rows">${m.map(b=>brow(b.l+' mutuals',b.r?b.w/b.r/max:0,color,b.r?pct(b.w/b.r):'—',b.r?b.r+' tried':'')).join('')}</div>`:'<div class="empty">Not enough results yet. Import again after a few days.</div>'}</div>`;
+}
+function startPanel(){
+  return `<div class="empty" style="margin-top:22px"><h3>No data yet</h3><p>Import your Instagram export to start tracking, or try the hub with sample data first.</p>
+  <p style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><a href="#import"><button>Import or log follows</button></a><button class="ghost" data-act="demo-on">Preview with sample data</button></p></div>`;
+}
+
+/* ---------- views ---------- */
+function homeView(){
+  const tr=tracked(),T=calc(tr),un=untagged().length;
+  const cs=cities().map(c=>({c,r:calc(inCity(c.id))}));
+  const maxRate=Math.max(.01,...cs.map(x=>x.r.rate||0));
+  const codes={};for(const a of tr){const k=a.ac||cityOf(a.c)?.codes?.[0]||'?';(codes[k]=codes[k]||[]).push(a)}
+  const codeRows=Object.entries(codes).map(([k,l])=>({k,r:calc(l),color:cities().find(c=>c.codes.includes(k))?.color||'#ffd23f'})).sort((a,b)=>(b.r.rate??-1)-(a.r.rate??-1));
+  const wk=weekly(tr);
+  const series=[{name:'All cities',color:'#ffd23f',pts:wk.pts}].concat(cs.filter(x=>x.r.res).map(x=>({name:x.c.name,color:x.c.color,pts:weekly(inCity(x.c.id)).pts})));
+  const last=S.log[S.log.length-1];
+  return `<div class="hero" style="--c:#ffd23f"><div class="wrap">
+    <h1>${T.rate==null?'Echo Atlas':`${pct(T.rate)} of the people you follow follow you back`}</h1>
+    <p class="lead">${T.n?`${T.won} follow-backs from ${T.res} finished attempts across ${cs.filter(x=>x.r.n).length} cities. ${T.pending} are still in the ${S.pendingDays}-day waiting window.`:'Track your follow-for-follow experiment city by city, and see whether mutuals make people more likely to follow back.'}${last?` Last import ${fmt(last.t)}.`:''}</p>
+    <div class="cards3">${cs.map(({c,r})=>`<a class="citycard" href="#${c.id}" style="--c:${c.color}">
+      <div class="top"><div><h3>${esc(c.name)}</h3><div class="st">${esc(c.state)} · ${c.codes.map(esc).join(', ')}</div></div>${ring(r.rate,c.color,'followed back',104)}</div>
+      <div class="nums"><span><b>${r.n}</b>tracked</span><span><b>${r.won}</b>followed back</span><span><b>${r.pending}</b>waiting</span></div></a>`).join('')}
+      <a class="citycard add" href="#cities"><div><h3>+ Add a city</h3><p>Expand to city 4, 5, 6 and beyond</p></div></a>
+    </div>
+    ${T.n?`<div class="kpis">
+      <div class="kpi"><b>${T.n}</b><span>Accounts tracked</span></div>
+      <div class="kpi"><b style="color:var(--good)">${T.won}</b><span>Followed back</span></div>
+      <div class="kpi"><b style="color:var(--bad)">${T.no+T.dropped}</b><span>No follow-back</span></div>
+      <div class="kpi"><b>${T.pending}</b><span>Waiting (under ${S.pendingDays} days)</span></div>
+      <a class="kpi" href="#import" style="text-decoration:none"><b style="color:var(--sun)">${un}</b><span>Need a city tag →</span></a>
+    </div>`:startPanel()}
+  </div></div>
+  ${T.n?`<section class="band"><div class="wrap grid2">
+    <div class="panel"><h3>City vs city</h3><p class="mute small">Follow-back rate on finished attempts.</p>
+      <div class="rows">${cs.map(({c,r})=>brow(`<a href="#${c.id}">${esc(c.name)}</a>`,(r.rate||0)/maxRate,c.color,pct(r.rate),r.res+' tried')).join('')}</div></div>
+    <div class="panel"><h3>By area code</h3><p class="mute small">Each account gets its city's main area code. Change it on the Accounts page.</p>
+      <div class="rows">${codeRows.map(x=>brow(esc(x.k),x.r.rate||0,x.color,pct(x.r.rate),x.r.res+' tried')).join('')}</div></div>
+  </div></section>
+  <section class="band"><div class="wrap grid2">
+    <div class="panel"><h3>Rate by the week you followed</h3><p class="mute small">The last 12 weeks, counting only follows older than the waiting window. Gold is all cities combined.</p>${trendSVG({labels:wk.labels,series})}
+      <div class="legend" style="margin-top:8px">${series.map(s=>`<span style="--k:${s.color}">${esc(s.name)}</span>`).join('')}</div></div>
+    ${mutualPanel(tr,'#ffd23f','Do mutuals help? (all cities)')}
+  </div></section>`:''}`;
+}
+function cityView(c){
+  const list=inCity(c.id),r=calc(list),wk=weekly(list),mut=list.filter(a=>a.on&&a.in).length;
+  const recent=list.slice().sort((a,b)=>b.ft-a.ft).slice(0,12);
+  const facts=c.facts||[['State',c.state],['Area codes',c.codes.join(', ')]];
+  return `<div class="cityhero" style="--c:${c.color}"><div class="wrap"><div class="row">
+    <div style="flex:1 1 320px"><div class="nick">${esc(c.nick||c.state)}</div><h1>${esc(c.name)}, ${esc(c.st||c.state)}</h1>
+      <p class="lead mute" style="font-size:18px;max-width:55ch">${esc(c.tag||c.desc||'')}</p>
+      <div class="codes">${c.codes.map(k=>`<span>${esc(k)}</span>`).join('')}${(c.region||[]).map(k=>`<span class="rg">${esc(k)}</span>`).join('')}</div></div>
+    ${ring(r.rate,c.color,'follow-back rate',170)}
+  </div>
+  <div class="kpis">
+    <div class="kpi"><b>${r.n}</b><span>Tracked here</span></div>
+    <div class="kpi"><b style="color:var(--good)">${r.won}</b><span>Followed back</span></div>
+    <div class="kpi"><b style="color:${c.color}">${mut}</b><span>Current mutuals</span></div>
+    <div class="kpi"><b>${r.pending}</b><span>Waiting</span></div>
+  </div>
+  ${r.n?stackBar(r):startPanel()}
+  </div></div>
+  ${r.n?`<section class="band" style="--c:${c.color}"><div class="wrap grid2">
+    ${mutualPanel(list,c.color,'Mutuals effect in '+esc(c.name))}
+    <div class="panel"><h3>Rate by the week you followed</h3>${trendSVG({labels:wk.labels,series:[{name:c.name,color:c.color,pts:wk.pts}]})}</div>
+  </div></section>
+  <section class="band" style="--c:${c.color}"><div class="wrap"><div class="panel"><h3>Latest follows</h3><div class="recent">${recent.map(a=>{const s=status(a);return `<div><a href="${igLink(a.u)}" target="_blank" rel="noopener">@${esc(a.u)}</a><span class="mute small">${fmt(a.ft)}</span><span class="chip s-${s}">${STAT[s][0]}</span></div>`}).join('')}</div>
+    <p style="margin-top:12px"><a href="#accounts" data-act="filter-city" data-c="${c.id}">See all ${r.n} accounts →</a></p></div></div></section>`:''}
+  <section class="band" style="--c:${c.color}"><div class="wrap grid2">
+    <div><h2>About ${esc(c.name)}</h2><div class="facts">${facts.map(([k,v])=>`<div class="fact"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></div>
+    <div>${(c.highlights||[]).length?`<h2>Local spots</h2><ul class="hl">${c.highlights.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>`:''}
+      ${(c.hashtags||[]).length?`<h3 style="margin-top:22px">Hashtag ideas for finding locals</h3><div class="tags">${c.hashtags.map(h=>`<span>${esc(h)}</span>`).join('')}</div>`:''}</div>
+  </div></section>
+  ${(c.schools||[]).length?`<section class="band" style="--c:${c.color}"><div class="wrap"><h2>High schools in the ${esc(c.name)} area</h2>
+    <p class="mute">For reference only. Check each school's website for current details.</p>
+    <div class="schools">${c.schools.map(s=>`<div class="school"><h3>${esc(s.n)}</h3><div class="meta"><span>${esc(s.t)}</span><span>Grades ${esc(s.g)}</span>${s.m?`<span>${esc(s.m)}</span>`:''}</div><p>${esc(s.d||'')}</p></div>`).join('')}</div></div></section>`:''}`;
+}
+function previewBox(){
+  const p=S.preview,n=p.items.filter(i=>i.ok).length,c=cityOf(p.c);
+  return `<div class="msg" style="margin-top:12px"><b>Found ${p.items.length} username${p.items.length===1?'':'s'}</b> ${c?'for '+esc(c.name):'to tag later'} · ${fmt(p.ts)}. Untick anything that isn't a username.${p.items.some(i=>i.name)?' Faded ones looked like display names, so they start unticked.':''}</div>
+  <div class="pv" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;max-height:320px;overflow:auto">${p.items.map((it,i)=>`<label class="pvi${it.name?' nm':''}"><input type="checkbox" data-pv="${i}" ${it.ok?'checked':''}> @${esc(it.u)}</label>`).join('')}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button data-act="pv-save" id="pv-save">Add ${n} follow${n===1?'':'s'}</button><button class="ghost" data-act="pv-all">Tick all</button><button class="ghost" data-act="pv-cancel">Cancel</button></div>`;
+}
+function importView(){
+  const un=untagged().sort((a,b)=>b.ft-a.ft),groups=new Map();
+  for(const a of un){const k=dayKey(a.ft);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(a)}
+  const gs=[...groups.entries()].slice(0,S.showGroups);
+  const opts=`<option value="">Choose city…</option>${cities().map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}<option value="x">Ignore (not part of the experiment)</option>`;
+  const locked=S.mode==='db'&&!S.loaded,li=S.lastImport;
+  return `<div class="hero" style="--c:#ffd23f"><div class="wrap grid2">
+    <div><h1>Import & tag</h1><p class="lead">Drop in your Instagram export. The hub works out who followed you back and who unfollowed. Then you tag new follows by city. Still waiting on the export? <a href="#quick" data-act="to-quick">Log follows by hand</a> instead.</p>
+      <h3 style="margin-top:20px">Get your export from Instagram</h3>
+      <ol class="steps"><li>In the Instagram app go to <b>Settings → Accounts Center → Your information and permissions → Export your information</b>.</li>
+      <li>Choose <b>Create export → Export to device</b>, then <b>Customize information</b> and keep only <b>Followers and following</b>.</li>
+      <li>Set the date range to <b>All time</b> and the format to <b>JSON</b>. HTML also works.</li>
+      <li>When Instagram emails you the link, download the ZIP and drop it here. You don't need to unzip it.</li></ol>
+      <p class="mute small" style="margin-top:10px">Re-import every few days. Each import updates follow-backs and unfollows.</p></div>
+    <div><label class="drop" id="drop"><h3>Drop your ZIP or JSON files</h3><span class="mute">followers_1.json and following.json, or the whole export ZIP</span>
+      <input type="file" id="file" multiple accept=".zip,.json,.html,application/json,application/zip,text/html" ${locked||S.mode==='demo'?'disabled':''}>
+      ${locked?'<span class="small mute">Loading your saved data first…</span>':''}${S.mode==='demo'?'<span class="small mute">Exit sample data to import your own.</span>':''}</label>
+      <div id="imsg">${li?`<div class="msg${li.err?' err':''}">${li.html}</div>`:''}</div>
+      <div class="panel" style="margin-top:16px"><h3>Waiting window</h3><p class="mute small">How many days to wait before counting a follow as "no follow-back".</p>
+      <input type="number" min="1" max="60" value="${S.pendingDays}" data-act="pending" style="width:120px" aria-label="Days to wait"> days</div>
+    </div></div></div>
+  <section class="band" id="quick"><div class="wrap">
+    <h2>No export? Log it yourself</h2>
+    <p class="mute">Works right now with no export. When your export arrives, import it and it will update the same accounts.</p>
+    ${S.quickMsg?`<div class="msg">${S.quickMsg}</div>`:''}
+    <div class="grid2" style="margin-top:14px">
+      <div class="panel"><h3>1. Log who you followed</h3><p class="mute small">Type usernames, or copy your <b>Following</b> list from instagram.com and paste it in. The display name under each username is skipped, and you review the list before anything saves.</p>
+        ${S.preview?previewBox():`<div class="form"><label class="full">Usernames<textarea id="qa-list" placeholder="@lakeland.eats&#10;swan_city_runner&#10;https://www.instagram.com/someone"></textarea></label>
+        <label>City<select id="qa-city">${cities().map(c=>`<option value="${c.id}" ${S.qaCity===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="" ${S.qaCity===''?'selected':''}>Tag later</option></select></label>
+        <label>Date followed<input type="date" id="qa-date" value="${S.qaDate||dayKey(now())}"></label>
+        <div class="full"><button data-act="qa-add" ${S.mode==='demo'?'disabled':''}>Review usernames</button></div></div>`}</div>
+      <div class="panel"><h3>2. Paste your followers list</h3><p class="mute small">On instagram.com, open your profile and click <b>Followers</b>. Scroll to the bottom so the full list loads, then select all (Ctrl+A), copy, and paste it here. Anyone you're tracking who appears in the list gets marked as followed back.</p>
+        <div class="form"><label class="full">Followers list<textarea id="qa-fol" placeholder="Paste the copied followers list here" style="min-height:150px"></textarea></label>
+        <div class="full"><button data-act="qa-fol" ${S.mode==='demo'?'disabled':''}>Find follow-backs</button></div></div></div>
+    </div>
+    ${(()=>{const qc=S.qc||cities()[0].id,list=inCity(qc).filter(a=>!a.in&&a.on&&!a.pre).sort((a,b)=>b.ft-a.ft);return `<div class="panel" style="margin-top:22px"><div class="gh" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h3>3. Or check them off one by one</h3><p class="mute small" style="margin:0">Accounts that haven't followed you back yet. Tap an account to open it on Instagram.</p></div>
+      <select id="qc" aria-label="City to check">${cities().map(c=>`<option value="${c.id}" ${qc===c.id?'selected':''}>${esc(c.name)} (${inCity(c.id).filter(a=>!a.in&&a.on&&!a.pre).length})</option>`).join('')}</select></div>
+      ${list.length?`<div class="recent">${list.slice(0,60).map(a=>{const st=status(a);return `<div><a href="${igLink(a.u)}" target="_blank" rel="noopener">@${esc(a.u)}</a><span class="chip s-${st}">${STAT[st][0]}</span><span style="display:flex;gap:6px"><button data-act="mark-back" data-u="${esc(a.u)}" style="min-height:36px;padding:0 12px">Followed back</button><button class="ghost" data-act="mark-drop" data-u="${esc(a.u)}" style="min-height:36px;padding:0 12px">I unfollowed</button></span></div>`}).join('')}</div>${list.length>60?`<p class="mute small" style="margin-top:8px">Showing the newest 60 of ${list.length}.</p>`:''}`:'<div class="empty" style="margin-top:12px">Nobody waiting in this city.</div>'}</div>`})()}
+  </div></section>
+  <section class="band" id="tagq"><div class="wrap">
+    <h2>Tag new follows by city <span class="mute" style="font-size:.6em">${un.length} untagged</span></h2>
+    <p class="mute">Grouped by the day you followed. Tag a whole day at once, or open a day to tag accounts one by one.${un.length?' Older follows from before the experiment can be ignored in one step.':''}</p>
+    ${un.length?`<div class="group"><div class="gh"><span>Ignore every untagged follow from before</span><div class="ga"><input type="date" id="ignore-before" value="${dayKey(now()-30*86400)}"><button class="ghost" data-act="ignore-before">Ignore older follows</button></div></div></div>`:''}
+    ${gs.map(([k,l])=>`<div class="group"><div class="gh"><b>${new Date(k+'T12:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})} · ${l.length}</b>
+      <div class="ga"><select data-gsel="${k}" aria-label="City for this day">${opts}</select><button data-act="tag-day" data-k="${k}">Tag all ${l.length}</button></div></div>
+      <details data-day="${k}" ${S.closedDays.has(k)?'':'open'}><summary>Accounts (${l.length})</summary>${l.slice(0,200).map(a=>`<div class="urow"><a href="${igLink(a.u)}" target="_blank" rel="noopener">@${esc(a.u)}</a><select data-tag="${esc(a.u)}" aria-label="City for ${esc(a.u)}">${opts}</select></div>`).join('')}</details></div>`).join('')}
+    ${groups.size>S.showGroups?`<p style="margin-top:12px"><button class="ghost" data-act="more-groups">Show more days</button></p>`:''}
+    ${!un.length?'<div class="empty">Everything is tagged. New follows will show up here after your next import.</div>':''}
+  </div></section>
+  <section class="band"><div class="wrap"><h2>Import history</h2>
+    ${S.wipeMsg?`<div class="msg">${S.wipeMsg}</div>`:''}
+    ${S.log.length?`<div class="hist">${S.log.slice().reverse().slice(0,20).map(e=>`<div><span>${new Date(e.t*1000).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span><span class="mute">${e.fo??'–'} followers · ${e.fi??'–'} following</span><span>${e.added} new follows · ${e.newBacks} new follow-backs</span><b>${pct(e.rate)}</b></div>`).join('')}</div>`:'<div class="empty">No imports yet.</div>'}
+    <div class="panel" style="margin-top:26px;border-color:#ff5d7a66"><h3>Erase my data</h3><p class="mute small">Deletes every tracked account, follow-back and import record. Your cities and the waiting-window setting stay. This can't be undone.</p>
+      <button class="ghost" data-act="wipe" style="border-color:var(--bad);color:var(--bad)" ${S.mode==='demo'||(S.mode==='db'&&!S.loaded)?'disabled':''}>Erase all tracking data</button></div>
+  </div></section>`;
+}
+function accountsView(){
+  const q=($('#q')?.value||S.q||'').toLowerCase(),fc=S.fc||'',fs=S.fs||'';
+  let list=all().filter(a=>a.c!=='x'||fc==='x');
+  if(q)list=list.filter(a=>a.u.includes(q));
+  if(fc)list=list.filter(a=>fc==='none'?!a.c:a.c===fc);
+  if(fs)list=list.filter(a=>status(a)===fs);
+  list.sort((a,b)=>b.ft-a.ft);
+  const shown=list.slice(0,S.acctLimit),codes=[...new Set(cities().flatMap(c=>c.codes))];
+  return `<div class="hero" style="--c:#2fd3c4"><div class="wrap"><h1>All accounts</h1><p class="lead">Search, fix a city tag, or change an area code. Changes save automatically.</p>
+    <div class="filters"><input id="q" type="search" placeholder="Search usernames" value="${esc(S.q||'')}" aria-label="Search usernames">
+      <select id="fc" aria-label="Filter by city"><option value="">All cities</option>${cities().map(c=>`<option value="${c.id}" ${fc===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="none" ${fc==='none'?'selected':''}>Untagged</option><option value="x" ${fc==='x'?'selected':''}>Ignored</option></select>
+      <select id="fs" aria-label="Filter by status"><option value="">Any status</option>${Object.entries(STAT).map(([k,v])=>`<option value="${k}" ${fs===k?'selected':''}>${v[0]}</option>`).join('')}</select></div>
+    <p class="mute small">${list.length} accounts</p>
+    ${list.length?`<div class="panel" style="padding:8px 12px"><table class="stack2"><thead><tr><th>Account</th><th>City</th><th>Area code</th><th>Followed</th><th>Status</th></tr></thead><tbody>
+    ${shown.map(a=>{const s=status(a);return `<tr><td data-l="Account"><a href="${igLink(a.u)}" target="_blank" rel="noopener">@${esc(a.u)}</a></td>
+      <td data-l="City"><select data-tag="${esc(a.u)}" aria-label="City"><option value="" ${!a.c?'selected':''}>Untagged</option>${cities().map(c=>`<option value="${c.id}" ${a.c===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="x" ${a.c==='x'?'selected':''}>Ignored</option></select></td>
+      <td data-l="Area code"><input list="codes" data-ac="${esc(a.u)}" value="${esc(a.ac)}" inputmode="numeric" aria-label="Area code"></td>
+      <td data-l="Followed">${fmt(a.ft)}</td><td data-l="Status"><span class="chip s-${s}">${STAT[s][0]}</span></td></tr>`}).join('')}
+    </tbody></table><datalist id="codes">${codes.map(k=>`<option value="${esc(k)}">`).join('')}</datalist></div>
+    ${list.length>shown.length?`<p style="margin-top:12px"><button class="ghost" data-act="more-acct">Show more</button></p>`:''}`:(S.acc.size?'<div class="empty">No accounts match.</div>':startPanel())}
+  </div></div>`;
+}
+function citiesView(){
+  return `<div class="hero" style="--c:#b77bff"><div class="wrap"><h1>Cities</h1><p class="lead">Add city 4, 5, 6 and more whenever you're ready. Each one gets its own page, nav link and stats.</p>
+    <div class="citylist">${cities().map(c=>{const r=calc(inCity(c.id)),cu=!BUILT.includes(c);return `<div class="cl" style="--c:${c.color}"><div><h3 style="margin:0">${esc(c.name)}, ${esc(c.st||c.state)}</h3><span class="mute small">Area codes ${c.codes.map(esc).join(', ')} · ${r.n} tracked · ${pct(r.rate)} follow-back</span></div>
+      <div class="ga"><a href="#${c.id}"><button class="ghost">Open</button></a>${cu?`<button class="ghost" data-act="del-city" data-id="${c.id}">Remove</button>`:''}</div></div>`}).join('')}</div>
+    <div class="panel" style="margin-top:26px"><h2>Add a city</h2>
+    <form id="cityform" class="form">
+      <label>City name<input id="nc-name" required placeholder="Scottsdale"></label>
+      <label>State<input id="nc-state" required placeholder="Arizona"></label>
+      <label>Area codes (comma-separated)<input id="nc-codes" required placeholder="480, 602" inputmode="numeric"></label>
+      <label>Region tags (comma-separated)<input id="nc-region" placeholder="Phoenix metro, Desert"></label>
+      <label>Color<input id="nc-color" type="color" value="#ff4fa3" style="padding:4px;height:44px"></label>
+      <label class="full">Short description<input id="nc-desc" placeholder="Desert resort town next to Phoenix"></label>
+      <label class="full">Local spots (one per line)<textarea id="nc-high"></textarea></label>
+      <label class="full">High schools (one per line, optional "Name — note")<textarea id="nc-schools"></textarea></label>
+      <div class="full"><button type="submit">Add city</button></div>
+    </form></div>
+  </div></div>`;
+}
+
+/* ---------- router & render ---------- */
+function nav(h){
+  const un=untagged().length;
+  $('#nav').innerHTML=[['home','Home']].concat(cities().map(c=>[c.id,c.name,c.color]),[['import','Import & tag'],['accounts','Accounts'],['cities','+ Cities']])
+    .map(([id,l,col])=>`<a href="#${id}" class="${h===id?'on':''}">${col?`<span class="dot" style="background:${col}"></span>`:''}${esc(l)}${id==='import'&&un?`<span class="badge">${un}</span>`:''}</a>`).join('');
+}
+let lastView=null;
+function render(){
+  const h=(location.hash||'#home').slice(1)||'home',same=h===lastView,y=scrollY;lastView=h;
+  const c=cityOf(h);trendData.clear();ro.disconnect();
+  const keep=document.activeElement&&document.activeElement.id==='q';
+  $('#app').innerHTML=c?cityView(c):h==='import'?importView():h==='accounts'?accountsView():h==='cities'?citiesView():homeView();
+  nav(c?c.id:['import','accounts','cities'].includes(h)?h:'home');
+  document.querySelectorAll('svg.trend').forEach(s=>{ro.observe(s);drawTrend(s)});
+  if(same)scrollTo(0,y);
+  if(keep){const q=$('#q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}
+}
+let lastHash=location.hash;
+addEventListener('hashchange',()=>{if(location.hash!==lastHash){lastHash=location.hash;S.acctLimit=100;render();scrollTo(0,0)}});
+
+/* ---------- actions ---------- */
+function tag(u,c){const a=S.acc.get(u);if(!a)return;a.c=c;a.ac=c&&c!=='x'?(cityOf(c)?.codes[0]||''):'';markDirty([bucket(u)])}
+async function doImport(files){
+  const box=$('#imsg');box.innerHTML='<div class="msg">Reading your files…</div>';
+  try{
+    const {lists,seen}=await readFiles(files);
+    if(!lists.followers&&!lists.following)throw new Error('I couldn\u2019t find followers or following files in that upload. Look for followers_1.json and following.json inside connections/followers_and_following.');
+    const r=applyImport(lists.followers,lists.following);
+    const miss=!lists.followers?' Followers file missing, so follow-backs weren\u2019t updated.':!lists.following?' Following file missing, so new follows and unfollows weren\u2019t updated.':'';
+    S.lastImport={html:`<b>Imported ${seen.length} file${seen.length>1?'s':''}.</b> ${r.fi??'–'} following, ${r.fo??'–'} followers. <b>${r.added}</b> new follows to tag and <b>${r.newBacks}</b> new follow-backs.${esc(miss)}`};
+  }catch(e){S.lastImport={err:true,html:esc(e.message||'Import failed')}}
+  render();
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');if(!t)return;const act=t.dataset.act;
+  if(act==='to-tag'){e.preventDefault();document.getElementById('tagq')?.scrollIntoView({behavior:'smooth'});return}
+  if(act==='to-quick'){e.preventDefault();document.getElementById('quick')?.scrollIntoView({behavior:'smooth'});return}
+  if(act==='demo-on')demoOn();
+  else if(act==='demo-off')demoOff();
+  else if(act==='tag-day'){const k=t.dataset.k,sel=document.querySelector(`[data-gsel="${k}"]`),c=sel&&sel.value;if(!c){sel&&sel.focus();return}
+    untagged().filter(a=>dayKey(a.ft)===k).forEach(a=>tag(a.u,c));render()}
+  else if(act==='ignore-before'){const v=$('#ignore-before').value;if(!v)return;const cut=new Date(v+'T00:00').getTime()/1000;untagged().filter(a=>a.ft<cut).forEach(a=>tag(a.u,'x'));render()}
+  else if(act==='qa-add'){
+    const items=parseFollowList($('#qa-list').value),c=$('#qa-city').value,dv=$('#qa-date').value;
+    if(!items.length){S.quickMsg='No usernames found. Paste usernames, one per line.';render();return}
+    S.qaCity=c;S.qaDate=dv;
+    S.preview={c,items,ts:dv&&dv!==dayKey(now())?Math.floor(new Date(dv+'T12:00').getTime()/1000):now()};S.quickMsg='';render()}
+  else if(act==='pv-cancel'){S.preview=null;render()}
+  else if(act==='pv-all'){S.preview.items.forEach(i=>i.ok=true);render()}
+  else if(act==='pv-save'){
+    const p=S.preview,users=p.items.filter(i=>i.ok).map(i=>i.u),c=p.c;
+    if(!users.length)return;
+    let ts=p.ts,added=0,upd=0;const keys=new Set();
+    for(const u of users){let a=S.acc.get(u);
+      if(!a){a={u,c,ac:cityOf(c)?.codes[0]||'',ft:ts,fb:0,on:true,in:false,pre:false,add:now(),man:true};S.acc.set(u,a);added++}
+      else{if(!a.c||a.c==='x'){a.c=c;a.ac=cityOf(c)?.codes[0]||''}a.on=true;upd++}
+      keys.add(bucket(u))}
+    markDirty([...keys]);S.preview=null;
+    S.quickMsg=c?`<b>Logged ${added} new follow${added===1?'':'s'}</b> in ${esc(cityOf(c).name)}${upd?` and updated ${upd} you were already tracking`:''}.`:`<b>Logged ${added} follow${added===1?'':'s'}</b> with no city yet${upd?` and updated ${upd} you were already tracking`:''}. <a href="#tagq" data-act="to-tag">Tag them by city below</a>.`;if(c)S.qc=c;render()}
+  else if(act==='qa-fol'){
+    const names=new Set(parseNames($('#qa-fol').value));let n=0;const keys=new Set();
+    if(!names.size){S.quickMsg='Paste your followers list first.';render();return}
+    for(const a of S.acc.values())if(!a.in&&names.has(a.u)){if(!a.fb)a.fb=now();a.in=true;n++;keys.add(bucket(a.u))}
+    markDirty([...keys]);$('#qa-fol').value='';
+    S.quickMsg=`<b>Found ${n} new follow-back${n===1?'':'s'}</b> among the accounts you're tracking.`;render()}
+  else if(act==='mark-back'||act==='mark-drop'){const a=S.acc.get(t.dataset.u);if(!a)return;
+    if(act==='mark-back'){if(!a.fb)a.fb=now();a.in=true}else a.on=false;
+    markDirty([bucket(a.u)]);render()}
+  else if(act==='wipe'){
+    if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent=`Click again to erase ${S.acc.size} accounts`;return}
+    wipeAll();}
+  else if(act==='more-groups'){S.showGroups+=20;render()}
+  else if(act==='more-acct'){S.acctLimit+=200;render()}
+  else if(act==='filter-city'){S.fc=t.dataset.c;S.fs='';S.q=''}
+  else if(act==='del-city'){const id=t.dataset.id;if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='Click again to remove';return}
+    S.custom=S.custom.filter(c=>c.id!==id);all().filter(a=>a.c===id).forEach(a=>tag(a.u,''));markDirty(['settings']);render()}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset.tag!==undefined&&t.value!==''||t.dataset.tag!==undefined&&location.hash==='#accounts'){tag(t.dataset.tag,t.value);if(location.hash==='#import'){t.closest('.urow').style.opacity=.35}else render();nav((location.hash||'#home').slice(1))}
+  else if(t.dataset.ac!==undefined){const a=S.acc.get(t.dataset.ac);if(a){a.ac=t.value.replace(/\D/g,'').slice(0,3);markDirty([bucket(a.u)])}}
+  else if(t.dataset.act==='pending'){const v=Math.max(1,Math.min(60,parseInt(t.value)||7));S.pendingDays=v;markDirty(['settings'])}
+  else if(t.dataset.pv!==undefined&&S.preview){S.preview.items[+t.dataset.pv].ok=t.checked;const n=S.preview.items.filter(i=>i.ok).length;$('#pv-save').textContent=`Add ${n} follow${n===1?'':'s'}`}
+  else if(t.id==='qc'){S.qc=t.value;render()}
+  else if(t.id==='fc'){S.fc=t.value;S.acctLimit=100;render()}
+  else if(t.id==='fs'){S.fs=t.value;S.acctLimit=100;render()}
+  else if(t.id==='file'&&t.files.length)doImport([...t.files]);
+});
+document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.day){if(d.open)S.closedDays.delete(d.dataset.day);else S.closedDays.add(d.dataset.day)}},true);
+let qt;document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;clearTimeout(qt);qt=setTimeout(render,200)}});
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='cityform')return;e.preventDefault();
+  const v=id=>$('#'+id).value.trim(),name=v('nc-name');
+  let id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'city';
+  const reserved=['home','import','accounts','cities','settings','sidebar','customize','upgrade','downloads'];
+  while(cityOf(id)||reserved.includes(id))id+='-2';
+  const codes=v('nc-codes').split(/[,\s]+/).map(x=>x.replace(/\D/g,'')).filter(Boolean);
+  const lines=s=>s.split('\n').map(x=>x.trim()).filter(Boolean);
+  S.custom.push({id,name,state:v('nc-state'),st:v('nc-state'),codes:codes.length?codes:['?'],region:v('nc-region').split(',').map(x=>x.trim()).filter(Boolean),color:$('#nc-color').value,tag:v('nc-desc'),
+    facts:[['State',v('nc-state')],['Area codes',codes.join(', ')]],highlights:lines($('#nc-high').value),hashtags:['#'+id.replace(/-/g,'')],
+    schools:lines($('#nc-schools').value).map(l=>{const [n,d]=l.split(/\s+[—–-]\s+/);return {n,t:'School',g:'9–12',m:'',d:d||''}})});
+  markDirty(['settings']);e.target.reset();location.hash='#'+id;
+});
+document.addEventListener('dragover',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d){e.preventDefault();d.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.closest('#drop');if(d)d.classList.remove('over')});
+document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#drop');if(!d)return;e.preventDefault();d.classList.remove('over');if(S.mode==='demo'||(S.mode==='db'&&!S.loaded))return;if(e.dataTransfer.files.length)doImport([...e.dataTransfer.files])});
+
+render();
+initStore();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
